@@ -1,6 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { ensurePteQuestionExists } from "@/lib/pte/ensure-question-exists";
 import { updateSpeakingRecordingStats } from "@/lib/pte/update-speaking-recording-stats";
+import { getStudentRecordingPlaybackUrl, isStudentRecordingUploadError, uploadStudentRecordingToPrivateR2 } from "@/lib/storage/student-recordings";
 
 export async function POST(req: Request) {
   try {
@@ -26,21 +28,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "missing questionId" }, { status: 400 });
     }
 
-    const filePath = `students-audio/rts/${user.id}/${Date.now()}.webm`;
-
-    const { error: uploadError } = await supabase.storage
-      .from("pte-audio")
-      .upload(filePath, file);
-
-    if (uploadError) {
-      return NextResponse.json({ error: uploadError.message }, { status: 500 });
+    const questionExists = await ensurePteQuestionExists(supabase, "rts", questionId);
+    if (!questionExists) {
+      return NextResponse.json({ error: "question not found" }, { status: 404 });
     }
 
-    const { data: publicUrlData } = supabase.storage
-      .from("pte-audio")
-      .getPublicUrl(filePath);
-
-    const audioUrl = publicUrlData.publicUrl;
+    const audioStorageKey = await uploadStudentRecordingToPrivateR2({ file, questionSource: "rts", userId: user.id });
+    const audioUrl = getStudentRecordingPlaybackUrl(audioStorageKey);
 
     const { error: insertError } = await supabase
       .from("student_recordings")
@@ -48,11 +42,12 @@ export async function POST(req: Request) {
         user_id: user.id,
         question_source: "rts",
         question_id: questionId,
-        audio_url: audioUrl,
+        audio_url: audioStorageKey,
       });
 
     if (insertError) {
-      return NextResponse.json({ error: insertError.message }, { status: 500 });
+      console.error("RTS recording insert error:", insertError);
+      return NextResponse.json({ error: "recording save failed" }, { status: 500 });
     }
 
     try {
@@ -68,8 +63,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "stats update failed" }, { status: 500 });
     }
 
-    return NextResponse.json({ audioUrl });
+    return NextResponse.json({ audioUrl, audioStorageKey });
   } catch (error) {
+    if (isStudentRecordingUploadError(error)) {
+      console.error("RTS recording upload error:", error);
+      return NextResponse.json({ error: "upload failed" }, { status: error.status });
+    }
+
     console.error("RTS upload API crash:", error);
     return NextResponse.json({ error: "server error" }, { status: 500 });
   }

@@ -1,14 +1,16 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState } from "react";
+import { getPtePracticeListLayoutClass, PtePracticeViewToggle, type PtePracticeViewMode } from "@/components/pte/pte-practice-view-toggle";
+import { PteEnglishTitle } from "@/components/pte/pte-english-title";
+
+import { PendingNavigationLink as Link } from "@/components/navigation/pending-navigation-link";
+import { useState } from "react";
 
 import {
   AlertTriangle,
   CheckCircle2,
   CircleDashed,
   FileText,
-  Fingerprint,
   GripVertical,
   Sparkles,
   ChartNoAxesColumn,
@@ -44,49 +46,29 @@ type Question = {
   is_wrong_question: boolean;
 };
 
-const PAGE_SIZE = 10;
-
 export default function RoList({
   initialQuestions,
+  pagination,
+  onPageChange,
 }: {
   initialQuestions: Question[];
+  pagination: {
+    currentPage: number;
+    pageSize: number;
+    totalCount: number;
+    totalPages: number;
+  };
+  onPageChange: (page: number) => void;
 }) {
   const questionIds =
     initialQuestions.map((q) => q.id);
 
-  const [currentPage, setCurrentPage] =
-    useState(1);
-
-  const totalPages = Math.max(
-    1,
-    Math.ceil(
-      initialQuestions.length / PAGE_SIZE,
-    ),
-  );
+  const [viewMode, setViewMode] = useState<PtePracticeViewMode>("grid");
 
   const safeCurrentPage = Math.min(
-    currentPage,
-    totalPages,
+    pagination.currentPage,
+    pagination.totalPages,
   );
-
-  const paginatedQuestions = useMemo(() => {
-    const startIndex =
-      (safeCurrentPage - 1) * PAGE_SIZE;
-
-    return initialQuestions.slice(
-      startIndex,
-      startIndex + PAGE_SIZE,
-    );
-  }, [safeCurrentPage, initialQuestions]);
-
-  const goToPage = (page: number) => {
-    setCurrentPage(page);
-
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
-  };
 
   return (
     <section className="mx-auto block w-full max-w-7xl px-4 sm:px-6 lg:max-w-[84%] lg:px-0">
@@ -109,22 +91,25 @@ export default function RoList({
               <div className="text-sm text-[var(--text-soft)]">
                 当前题目数量：
                 <span className="ml-1 font-semibold text-[var(--primary)]">
-                  {initialQuestions.length}
+                  {pagination.totalCount}
                 </span>
               </div>
             </div>
           </div>
 
-          <Tag tone="theme">
+          <div className="flex items-center gap-2">
+            <PtePracticeViewToggle value={viewMode} onChange={setViewMode} />
+            <Tag tone="theme">
             RO
           </Tag>
+          </div>
         </div>
       </div>
 
       {/* List */}
 
-      <div className="mx-auto w-[97.5%] space-y-1">
-        {paginatedQuestions.map(
+      <div className={getPtePracticeListLayoutClass(viewMode)}>
+        {initialQuestions.map(
           (item, index) => {
             return (
               <Link
@@ -138,21 +123,21 @@ export default function RoList({
                 }}
                 className="block"
               >
-                <article className="group rounded-[var(--radius-md)] bg-[var(--card)] shadow-[var(--shadow-sm)] transition-all duration-300 hover:-translate-y-[1px] hover:shadow-[var(--shadow-md)]">
+                <article data-pte-view={viewMode} className="pte-practice-card group rounded-[var(--radius-md)] bg-[var(--card)] shadow-[var(--shadow-sm)] transition-all duration-300 hover:-translate-y-[1px] hover:shadow-[var(--shadow-md)]">
                   <div className="relative">
                     <div className="absolute inset-0 bg-gradient-to-r from-[var(--primary)]/[0.025] via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
 
-                    <div className="relative flex items-start justify-center gap-5 px-5 py-4 sm:px-6">
-                      <div className="w-full max-w-3xl">
+                    <div className="pte-practice-card-body relative flex items-start justify-center gap-5 px-5 py-4 sm:px-6">
+                      <div className="pte-practice-card-content w-full max-w-3xl">
                         {/* Tags + Status */}
 
-                        <div className="mb-2.5 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                        <div className="pte-practice-meta mb-2.5 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                           {/* Left */}
 
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="pte-practice-badge-cloud flex flex-wrap items-center gap-2">
                             <Badge className="gap-1.5 px-2.5 py-1">
                               {(safeCurrentPage - 1) *
-                                PAGE_SIZE +
+                                pagination.pageSize +
                                 index +
                                 1}
                             </Badge>
@@ -165,18 +150,6 @@ export default function RoList({
                               RO
                             </Badge>
 
-                            {item.source_question_id ? (
-                              <Badge
-                                variant="secondary"
-                                className="gap-1.5 px-2.5 py-1"
-                              >
-                                <Fingerprint size={12} />
-                                {
-                                  item.source_question_id
-                                }
-                              </Badge>
-                            ) : null}
-
                             <Badge
                               variant="warning"
                               className="gap-1.5 px-2.5 py-1"
@@ -186,14 +159,6 @@ export default function RoList({
                                 item.sentence_count
                               }{" "}
                               Sentences
-                            </Badge>
-
-                            <Badge
-                              variant="warning"
-                              className="gap-1.5 px-2.5 py-1"
-                            >
-                              <Sparkles size={12} />
-                              Real Exam
                             </Badge>
 
                             {item.is_prediction ? (
@@ -216,7 +181,7 @@ export default function RoList({
 
                           {/* Right */}
 
-                          <div className="mr-2 flex flex-wrap items-center gap-2">
+                          <div className="pte-practice-status-row mr-2 flex flex-wrap items-center gap-2">
                             {item.is_practiced ? (
                               <Badge
                                 variant="success"
@@ -239,9 +204,7 @@ export default function RoList({
 
                         {/* Title */}
 
-                        <p className="text-[16px] font-semibold leading-7 tracking-[0.01em] text-[var(--text)] transition-colors duration-300 sm:text-[18px] sm:leading-8">
-                          {item.question_title}
-                        </p>
+                        <PteEnglishTitle title={item.question_title} className="pte-practice-title text-[16px] font-semibold leading-7 tracking-[0.01em] text-[var(--text)] transition-colors duration-300 sm:text-[18px] sm:leading-8" />
 
                         {/* Preview */}
 
@@ -261,7 +224,7 @@ export default function RoList({
                                 >
                                   <div className="mt-[7px] h-1.5 w-1.5 rounded-full bg-[var(--primary)]" />
 
-                                  <p className="line-clamp-1 text-[14px] leading-7 text-[var(--text-soft)]">
+                                  <p className="pte-practice-title line-clamp-1 text-[14px] leading-7 text-[var(--text-soft)]">
                                     {sentence}
                                   </p>
                                 </div>
@@ -272,7 +235,7 @@ export default function RoList({
 
                       {/* Progress */}
 
-                      <div className="hidden w-[95px] flex-shrink-0 items-center justify-center md:flex">
+                      <div className="pte-practice-progress hidden w-[95px] flex-shrink-0 items-center justify-center md:flex">
                         <MasteryProgress
                           correct={
                             item.best_score
@@ -295,8 +258,8 @@ export default function RoList({
 
       <Pagination
         currentPage={safeCurrentPage}
-        totalPages={totalPages}
-        onPageChange={goToPage}
+        totalPages={pagination.totalPages}
+        onPageChange={onPageChange}
       />
     </section>
   );

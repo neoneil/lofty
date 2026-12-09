@@ -1,5 +1,5 @@
-import { requireUser } from "@/lib/auth/require-user";
-
+import { loadPteQuestionBankPage, type PteQuestionBankPageProps } from "@/lib/pte/question-bank-page";
+import { PTE_FIBR_BANK_CONFIG } from "@/lib/pte/question-bank-presets";
 import FibrPageClient from "./fibr-page-client";
 
 type FibrQuestionWithStatus = {
@@ -17,10 +17,8 @@ type FibrQuestionWithStatus = {
     options: string[];
     blank_index: number;
   }[];
-
   created_at: string;
   updated_at: string;
-
   is_practiced: boolean;
   attempt_count: number;
   correct_count: number;
@@ -32,86 +30,21 @@ type FibrQuestionWithStatus = {
   is_wrong_question: boolean;
 };
 
-export default async function PteReadingFibrPage() {
-  const { supabase } =
-    await requireUser(
-      "/pte/reading/fibr",
-    );
+export default async function PteReadingFibrPage({ searchParams }: PteQuestionBankPageProps) {
+  const { questionBank, questionInfo, filters, pagination } = await loadPteQuestionBankPage({
+    route: "/pte/reading/fibr",
+    questionInfoKey: "FIBR",
+    config: PTE_FIBR_BANK_CONFIG,
+    searchParams,
+  });
 
-  const {
-    data: questionsData,
-    error: questionsError,
-  } = await supabase
-    .schema("views")
-    .from(
-      "v_pte_fibr_with_user_status",
-    )
-    .select("*")
-    .eq("question_type", "FIBR")
-    .order("created_at", {
-      ascending: false,
-    })
-    .limit(1500);
-
-  const questions = (
-    questionsData ?? []
-  ).map((q) => ({
-    ...q,
-
-    is_practiced:
-      q.is_practiced ?? false,
-
-    attempt_count:
-      q.attempt_count ?? 0,
-
-    correct_count:
-      q.correct_count ?? 0,
-
-    wrong_count:
-      q.wrong_count ?? 0,
-
-    completed_count:
-      q.completed_count ?? 0,
-
-    last_attempt_at:
-      q.last_attempt_at ?? null,
-
-    latest_score:
-      q.latest_score ?? null,
-
-    best_score:
-      q.best_score ?? null,
-
-    is_wrong_question:
-      q.is_wrong_question ?? false,
-  })) as FibrQuestionWithStatus[];
-
-  const { data: questionInfo } =
-    await supabase
-      .from("all_question_info")
-      .select("*")
-      .eq("questions", "FIBR")
-      .single();
-
-  return (
-    <>
-      {questionsError ? (
-        <section className="round border border-[color:var(--danger)]/30 bg-[var(--danger-soft)] p-5 text-[var(--danger)] shadow-sm">
-          FIB-R 加载失败：
-          {
-            questionsError.message
-          }
-        </section>
-      ) : (
-        <div className="">
-          <FibrPageClient
-            questions={questions}
-            questionInfo={
-              questionInfo
-            }
-          /> 
-        </div>
-      )}
-    </>
+  return questionBank.error ? (
+    <section className="round border border-[color:var(--danger)]/30 bg-[var(--danger-soft)] p-5 text-[var(--danger)] shadow-sm">
+      FIB-R 加载失败：{questionBank.error.message}
+    </section>
+  ) : (
+    <div className="">
+      <FibrPageClient questions={questionBank.questions as unknown as FibrQuestionWithStatus[]} questionInfo={questionInfo} filters={filters} pagination={pagination} />
+    </div>
   );
 }

@@ -8,19 +8,22 @@ import {
   useMemo,
   useState,
 } from "react";
+import { usePteQuestionNavigation } from "@/lib/question-order-client";
+import { removeDuplicatedAnswerPrefix } from "@/lib/pte/inline-blank-text";
 
 import {
   ChevronLeft,
-  ChevronRight,
   RotateCcw,
   ChevronDown,
 } from "lucide-react";
 
-import { getQuestionOrder } from "@/lib/question-order";
+
+import DictionaryText from "@/components/dictionary/dictionary-text";
 
 import Tag from "@/components/ui/tag";
 
 import { Button } from "@/components/ui-v2/button";
+import { PteNextQuestionButton } from "@/components/pte/pte-next-question-button";
 
 type Blank = {
   answer: string;
@@ -98,7 +101,7 @@ function InlineBlank({
               e.target.value,
             )
           }
-          className={`h-[42px] min-w-[150px] appearance-none rounded-sm border bg-[var(--card)] px-4 pr-10 text-[15px] font-medium shadow-sm outline-none transition-all ${
+          className={`h-[42px] w-[clamp(8rem,50vw,18rem)] max-w-full appearance-none rounded-sm border bg-[var(--card)] px-3 pr-9 text-[15px] font-medium shadow-sm outline-none transition-all ${
             isCorrect
               ? "border-[color:var(--success)]/40 bg-[var(--success-soft)] text-[var(--success)]"
               : isWrong
@@ -164,52 +167,7 @@ function FibrwDetailClient({
   const [startedAt] =
     useState(() => Date.now());
 
-  const {
-    prevQuestionId,
-    nextQuestionId,
-    questionNumber,
-  } = useMemo(() => {
-
-    const ids =
-      getQuestionOrder(
-        "fibrw",
-      );
-
-    const currentIndex =
-      ids.findIndex(
-        (qId) =>
-          qId === question.id,
-      );
-
-    if (
-      currentIndex === -1
-    ) {
-      return {
-        prevQuestionId: null,
-        nextQuestionId: null,
-        questionNumber: 0,
-      };
-    }
-
-    return {
-      prevQuestionId:
-        currentIndex > 0
-          ? ids[
-              currentIndex - 1
-            ]
-          : null,
-      nextQuestionId:
-        currentIndex <
-          ids.length - 1
-          ? ids[
-              currentIndex + 1
-            ]
-          : null,
-      questionNumber:
-        currentIndex + 1,
-    };
-
-  }, [question.id]);
+  const { prevQuestionId, nextQuestionId, questionNumber } = usePteQuestionNavigation("fibrw", question.id);
 
   const parts =
     useMemo(() => {
@@ -323,7 +281,7 @@ function FibrwDetailClient({
 
       {/* Navigation */}
 
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 
         <div className="flex flex-wrap items-center gap-2">
 
@@ -368,17 +326,7 @@ function FibrwDetailClient({
           ) : null}
 
           {nextQuestionId ? (
-            <Link
-              href={`/pte/reading/fibrw/${nextQuestionId}`}
-            >
-              <Button
-                variant="primary"
-                className="gap-1.5"
-              >
-                Next
-                <ChevronRight size={16} />
-              </Button>
-            </Link>
+            <PteNextQuestionButton key={question.id} href={`/pte/reading/fibrw/${nextQuestionId}`} />
           ) : null}
 
         </div>
@@ -387,11 +335,11 @@ function FibrwDetailClient({
 
       {/* Passage */}
 
-      <section className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-8 shadow-sm">
+      <section className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm sm:p-6 lg:p-8">
 
-        <div className="mx-auto max-w-[78%]">
+        <div className="mx-auto w-full max-w-5xl">
 
-          <div className="text-[18px] leading-[2.9] tracking-[0.01em] text-[var(--text)]">
+          <div className="break-words text-[16px] leading-[2.5] tracking-[0.01em] text-[var(--text)] sm:text-[18px] sm:leading-[2.9]">
 
             {parts.map(
               (
@@ -456,9 +404,19 @@ function FibrwDetailClient({
 
                 }
 
+                const previousMatch = parts[index - 1]?.match(
+                  /\[\[blank_(\d+)\]\]/,
+                );
+                const previousBlank = previousMatch
+                  ? question.blanks_json.find(
+                      (candidate) => candidate.blank_index === Number(previousMatch[1]),
+                    )
+                  : undefined;
+                const cleanedPart = removeDuplicatedAnswerPrefix(part, previousBlank?.answer);
+
                 return (
                   <span key={index}>
-                    {part}
+                    <DictionaryText text={cleanedPart} />
                   </span>
                 );
 
@@ -532,7 +490,7 @@ function FibrwDetailClient({
 
       {/* Actions */}
 
-      <div className="flex items-center justify-center gap-3">
+      <div className="flex flex-wrap items-center justify-center gap-3">
 
         <Button
           variant="primary"

@@ -1,35 +1,148 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
-import { checkAiUsageLimit, getAiLimitResponse, recordAiUsage } from "@/lib/ai/usage-limit";
+import { reserveAiUsage, getAiLimitResponse, recordAiUsage } from "@/lib/ai/usage-limit";
+import { getAiPromptContent, renderAiPrompt } from "@/lib/ai-prompts/server";
 import { requireApiAdmin } from "@/lib/auth/require-api-auth";
+import { validateAiTextLimit } from "@/lib/api/request-limits";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
 
 const AI_FEATURE = "admin_analyze_answer";
-const AI_MODEL = "gpt-4o-mini";
+const ANALYZE_MODEL_CONFIG = {
+  standard: {
+    label: "GPT-5.4",
+    model: "gpt-5.4",
+    maxOutputTokens: 10000,
+    timeoutMs: 120_000,
+  },
+  sol: {
+    label: "GPT-5.6 Sol",
+    model: "gpt-5.6-sol",
+    maxOutputTokens: 8000,
+    timeoutMs: 180_000,
+  },
+} as const;
 
-const EXAM_TYPES = ["pte", "ielts"] as const;
-const TASK_TYPES = ["we", "swt", "ielts_task2", "ielts_task1"] as const;
+function getAnalyzeModelConfig(value: unknown) {
+  return value === "sol"
+    ? ANALYZE_MODEL_CONFIG.sol
+    : ANALYZE_MODEL_CONFIG.standard;
+}
 
-type ExamType = (typeof EXAM_TYPES)[number];
-type TaskType = (typeof TASK_TYPES)[number];
+const ANALYZE_ANSWER_RESPONSE_FORMAT = {
+  type: "json_schema" as const,
+  name: "admin_analyze_answer_result",
+  strict: true,
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      full_report_cn: { type: "string" },
+      overall_feedback: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          summary: { type: "string" },
+          estimated_score: { type: "string" },
+          strengths: { type: "array", items: { type: "string" } },
+          main_problems: { type: "array", items: { type: "string" } },
+          improvement_priority: { type: "array", items: { type: "string" } },
+          pte_feedback: {
+            type: "object",
+            additionalProperties: false,
+            properties: {
+              content: { type: "string" },
+              form: { type: "string" },
+              grammar: { type: "string" },
+              vocabulary: { type: "string" },
+              spelling: { type: "string" },
+              development_structure_coherence: { type: "string" },
+            },
+            required: ["content", "form", "grammar", "vocabulary", "spelling", "development_structure_coherence"],
+          },
+          ielts_feedback: {
+            type: "object",
+            additionalProperties: false,
+            properties: {
+              task_response: { type: "string" },
+              coherence_cohesion: { type: "string" },
+              lexical_resource: { type: "string" },
+              grammar_range_accuracy: { type: "string" },
+            },
+            required: ["task_response", "coherence_cohesion", "lexical_resource", "grammar_range_accuracy"],
+          },
+        },
+        required: ["summary", "estimated_score", "strengths", "main_problems", "improvement_priority", "pte_feedback", "ielts_feedback"],
+      },
+      paragraphs: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            paragraph_id: { type: "string" },
+            paragraph_text: { type: "string" },
+            feedback: {
+              type: "object",
+              additionalProperties: false,
+              properties: {
+                main_function: { type: "string" },
+                strengths: { type: "array", items: { type: "string" } },
+                problems: { type: "array", items: { type: "string" } },
+                coherence_feedback: { type: "string" },
+                suggestion: { type: "string" },
+              },
+              required: ["main_function", "strengths", "problems", "coherence_feedback", "suggestion"],
+            },
+          },
+          required: ["paragraph_id", "paragraph_text", "feedback"],
+        },
+      },
+      sentences: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            sentence_id: { type: "string" },
+            paragraph_id: { type: "string" },
+            sentence_text: { type: "string" },
+            feedback: {
+              type: "object",
+              additionalProperties: false,
+              properties: {
+                sentence_function: { type: "string" },
+                grammar_errors: { type: "array", items: { type: "string" } },
+                vocabulary_errors: { type: "array", items: { type: "string" } },
+                spelling_errors: { type: "array", items: { type: "string" } },
+                punctuation_errors: { type: "array", items: { type: "string" } },
+                cohesion_errors: { type: "array", items: { type: "string" } },
+                logic_errors: { type: "array", items: { type: "string" } },
+                improved_sentence: { type: "string" },
+                explanation_cn: { type: "string" },
+              },
+              required: ["sentence_function", "grammar_errors", "vocabulary_errors", "spelling_errors", "punctuation_errors", "cohesion_errors", "logic_errors", "improved_sentence", "explanation_cn"],
+            },
+          },
+          required: ["sentence_id", "paragraph_id", "sentence_text", "feedback"],
+        },
+      },
+    },
+    required: ["full_report_cn", "overall_feedback", "paragraphs", "sentences"],
+  },
+};
 
 type AnalyzeAnswerRequest = {
+  student_user_id?: string;
   exam_type?: string;
   task_type?: string;
+  model_choice?: string;
   question?: string;
   answer?: string;
 };
-
-function isExamType(value: string): value is ExamType {
-  return EXAM_TYPES.includes(value as ExamType);
-}
-
-function isTaskType(value: string): value is TaskType {
-  return TASK_TYPES.includes(value as TaskType);
-}
 
 function emptyOverallFeedback() {
   return {
@@ -77,6 +190,8 @@ function normalizeResult(value: unknown) {
       ? (rawOverall.ielts_feedback as Record<string, unknown>)
       : {};
   const fallbackOverall = emptyOverallFeedback();
+  const full_report_cn =
+    typeof record.full_report_cn === "string" ? record.full_report_cn : "";
 
   const overall_feedback = {
     summary:
@@ -222,21 +337,14 @@ function normalizeResult(value: unknown) {
       })
     : [];
 
-  return { overall_feedback, paragraphs, sentences };
+  return { full_report_cn, overall_feedback, paragraphs, sentences };
 }
 
 function buildPrompt(data: {
-  exam_type: ExamType;
-  task_type: TaskType;
   question: string;
   answer: string;
 }) {
   return `
-Analyze this student writing answer.
-
-exam_type: ${data.exam_type}
-task_type: ${data.task_type}
-
 Question:
 ${data.question}
 
@@ -245,18 +353,14 @@ ${data.answer}
 
 Return ONLY strict JSON. Do not use markdown. Do not add any text outside JSON.
 
-Language rules:
-- All feedback, explanations, problems, strengths, suggestions, summaries, scoring comments, paragraph functions, sentence functions, and error descriptions MUST be written in Simplified Chinese.
-- Keep paragraph_text and sentence_text exactly in the student's original language.
-- improved_sentence should be a corrected rewrite in the same language as the original sentence.
-- estimated_score may use the exam scoring format, but any explanation around it must be Chinese.
-- Do not output English feedback labels or English explanatory sentences inside JSON values.
+The system message contains the teaching and IELTS marking rules. Apply those rules inside these JSON fields.
 
 Required JSON shape:
 {
+  "full_report_cn": "",
   "overall_feedback": {
     "summary": "",
-    "estimated_score": "",
+    "estimated_score": "Band 0.0",
     "strengths": [],
     "main_problems": [],
     "improvement_priority": [],
@@ -308,21 +412,51 @@ Required JSON shape:
   ]
 }
 
-Analysis requirements:
-- If exam_type is pte, focus on Content, Form, Grammar, Vocabulary, Spelling, and Development, Structure and Coherence.
-- If exam_type is ielts, focus on Task Response, Coherence and Cohesion, Lexical Resource, and Grammatical Range and Accuracy.
-- Still populate both pte_feedback and ielts_feedback objects. The non-primary exam system can be shorter.
-- Preserve the student's original paragraph order.
+Output requirements:
+- full_report_cn must be a concise ChatGPT-style Chinese marking report for the whole essay: about 800-1200 Chinese characters. It should include task understanding, IELTS four-criterion scoring, the most important paragraph/sentence comments, 3-5 useful sentence patterns, a compact score table, and next-step priorities.
+- Do not make full_report_cn exhaustive. Prioritize the issues that most affect IELTS score.
+- Preserve the student's paragraph order.
+- paragraph_text and sentence_text must preserve the student's original wording as closely as possible.
 - paragraph_id values must be p1, p2, p3, etc.
 - sentence_id values must be s1, s2, s3, etc.
 - Each sentence must reference its paragraph_id.
-- sentence_text must match the original answer sentence as closely as possible.
-- Do not rewrite sentence_text. Put rewrites only in improved_sentence.
-- Paragraph feedback must check paragraph function, topic sentence clarity, supporting ideas, examples, logic, and relevance to the task.
-- Sentence feedback must check grammar, vocabulary, spelling, punctuation, cohesion, and logic.
-- Every item in strengths, main_problems, improvement_priority, paragraph problems, paragraph strengths, and all sentence error arrays must be Simplified Chinese.
-- explanation_cn must be concise Simplified Chinese.
+- Put the IELTS four-criterion analysis in ielts_feedback.
+- Put sentence-level issues in the matching arrays so the frontend can show them when a sentence is clicked.
+- improved_sentence should be a natural IELTS 6.5-7 style rewrite.
+- Keep sentence-level feedback concise: each issue array should contain at most 2 high-value items, and explanation_cn should be 1-2 Chinese sentences.
+- Every explanation and feedback item must be Simplified Chinese, except English original sentences, corrected sentences, and necessary grammar terms.
 `;
+}
+
+function countWords(text: string) {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
+function estimateOverallBand(value: string) {
+  const matches = value.match(/\b(?:[0-8](?:\.[05])?|9(?:\.0)?)\b/g);
+  if (!matches?.length) return null;
+  const scores = matches.map(Number).filter((score) => Number.isFinite(score) && score >= 0 && score <= 9);
+  if (!scores.length) return null;
+  const average = scores.reduce((sum, score) => sum + score, 0) / scores.length;
+  return Math.round(average * 2) / 2;
+}
+
+function buildScoresJson(result: ReturnType<typeof normalizeResult>) {
+  return {
+    estimated_score: result.overall_feedback.estimated_score,
+    ielts_feedback: result.overall_feedback.ielts_feedback,
+    strengths: result.overall_feedback.strengths,
+    main_problems: result.overall_feedback.main_problems,
+    improvement_priority: result.overall_feedback.improvement_priority,
+  };
+}
+
+function getErrorMessage(error: unknown) {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "object" && error && "message" in error) {
+    return String((error as { message?: unknown }).message);
+  }
+  return "OpenAI request failed";
 }
 
 export async function POST(req: Request) {
@@ -330,16 +464,26 @@ export async function POST(req: Request) {
     const auth = await requireApiAdmin();
     if (!auth.ok) return auth.response;
     const { user } = auth;
+    const adminSupabase = createAdminClient();
 
     const body = (await req.json()) as AnalyzeAnswerRequest;
-    const examType = body.exam_type ?? "";
-    const taskType = body.task_type ?? "";
+    const studentUserId = body.student_user_id?.trim() ?? "";
+    const examType = body.exam_type?.trim().toLowerCase() ?? "";
+    const taskType = body.task_type?.trim().toLowerCase() ?? "";
+    const modelConfig = getAnalyzeModelConfig(body.model_choice);
     const question = body.question?.trim() ?? "";
     const answer = body.answer?.trim() ?? "";
 
-    if (!isExamType(examType) || !isTaskType(taskType)) {
+    if (!studentUserId) {
       return NextResponse.json(
-        { error: "Invalid exam_type or task_type" },
+        { error: "请选择学生。" },
+        { status: 400 }
+      );
+    }
+
+    if (examType !== "ielts" || taskType !== "ielts_task2") {
+      return NextResponse.json(
+        { error: "只支持 IELTS Writing Task 2 批改。" },
         { status: 400 }
       );
     }
@@ -351,61 +495,121 @@ export async function POST(req: Request) {
       );
     }
 
-    const usageLimit = await checkAiUsageLimit(user.id, AI_FEATURE);
+    const questionLimit = validateAiTextLimit(question, "ielts_writing_task2");
+    const answerLimit = validateAiTextLimit(answer, "ielts_writing_task2");
+
+    if (!questionLimit.ok || !answerLimit.ok) {
+      return NextResponse.json(
+        { error: !answerLimit.ok ? answerLimit.message : questionLimit.message },
+        { status: 400 }
+      );
+    }
+
+    const { data: targetProfile, error: targetProfileError } = await adminSupabase
+      .from("profiles")
+      .select("id, role")
+      .eq("id", studentUserId)
+      .maybeSingle();
+
+    if (targetProfileError || !targetProfile || targetProfile.role === "admin" || targetProfile.role === "editor") {
+      return NextResponse.json(
+        { error: "学生不存在或不可保存到该账号。" },
+        { status: 400 }
+      );
+    }
+
+    const usageLimit = await reserveAiUsage(user.id, AI_FEATURE);
 
     if (!usageLimit.allowed) {
       return NextResponse.json(getAiLimitResponse(usageLimit), { status: 403 });
     }
 
-    let completion;
+    let response;
 
     try {
-      completion = await openai.chat.completions.create({
-        model: AI_MODEL,
-        temperature: 0.2,
-        response_format: { type: "json_object" },
-        messages: [
-          {
-            role: "system",
-            content:
-              "You are a professional PTE and IELTS writing examiner. Return only valid JSON. All feedback content must be in Simplified Chinese unless preserving the student's original text or rewriting an English sentence.",
+      const [systemPrompt, userPrompt] = await Promise.all([
+        getAiPromptContent("admin.analyze-answer.system").catch(() => "你是一名专业的 IELTS Writing Task 2 写作老师和考官。请使用中文解释，并返回严格 JSON。"),
+        renderAiPrompt("admin.analyze-answer.user", {
+          question,
+          answer,
+        }).catch(() => buildPrompt({
+          question,
+          answer,
+        })),
+      ]);
+
+      response = await openai.responses.create(
+        {
+          model: modelConfig.model,
+          max_output_tokens: modelConfig.maxOutputTokens,
+          input: [
+            {
+              role: "system",
+              content: [
+                {
+                  type: "input_text",
+                  text: systemPrompt,
+                },
+              ],
+            },
+            {
+              role: "user",
+              content: [
+                {
+                  type: "input_text",
+                  text: userPrompt,
+                },
+              ],
+            },
+          ],
+          text: {
+            format: ANALYZE_ANSWER_RESPONSE_FORMAT,
           },
-          {
-            role: "user",
-            content: buildPrompt({
-              exam_type: examType,
-              task_type: taskType,
-              question,
-              answer,
-            }),
-          },
-        ],
-      });
+        },
+        { timeout: modelConfig.timeoutMs },
+      );
     } catch (error) {
       await recordAiUsage({
         userId: user.id,
         feature: AI_FEATURE,
-        model: AI_MODEL,
+        model: modelConfig.model,
         status: "error",
-        errorMessage: error instanceof Error ? error.message : "OpenAI request failed",
+        errorMessage: getErrorMessage(error),
       });
 
-      throw error;
+      console.error("Analyze answer OpenAI error:", error);
+      return NextResponse.json(
+        { error: getErrorMessage(error) },
+        { status: 502 }
+      );
     }
+
+    const usage = response.usage as { input_tokens?: number; output_tokens?: number; total_tokens?: number } | undefined;
 
     await recordAiUsage({
       userId: user.id,
       feature: AI_FEATURE,
-      model: AI_MODEL,
-      promptTokens: completion.usage?.prompt_tokens ?? 0,
-      completionTokens: completion.usage?.completion_tokens ?? 0,
-      totalTokens: completion.usage?.total_tokens ?? 0,
+      model: modelConfig.model,
+      promptTokens: usage?.input_tokens ?? 0,
+      completionTokens: usage?.output_tokens ?? 0,
+      totalTokens: usage?.total_tokens ?? 0,
       status: "success",
     });
 
-    const content = completion.choices[0]?.message?.content;
+    const responseStatus = response as { status?: string; incomplete_details?: { reason?: string } | null };
+    if (responseStatus.status === "incomplete") {
+      const reason = responseStatus.incomplete_details?.reason ?? "unknown";
+      console.error("Analyze answer AI response incomplete:", reason);
+      return NextResponse.json(
+        { error: `AI 输出被截断或未完成：${reason}。请重试，或缩短作文。` },
+        { status: 502 }
+      );
+    }
+
+    const content = response.output_text?.trim();
 
     if (!content) {
+      console.error("Analyze answer AI empty Responses output:", response);
       return NextResponse.json(
         { error: "Empty response from AI" },
         { status: 500 }
@@ -424,7 +628,40 @@ export async function POST(req: Request) {
       );
     }
 
-    return NextResponse.json(normalizeResult(parsed));
+    const normalized = normalizeResult(parsed);
+    if (!normalized.full_report_cn.trim() && normalized.paragraphs.length === 0 && normalized.sentences.length === 0) {
+      return NextResponse.json(
+        { error: "AI 返回了空结果，没有可展示的批改内容。" },
+        { status: 502 }
+      );
+    }
+
+    const { data: savedAttempt, error: saveError } = await adminSupabase
+      .schema("ielts")
+      .from("writing_attempts")
+      .insert({
+        user_id: studentUserId,
+        task_type: "task2",
+        prompt_question: question,
+        essay_text: answer,
+        target_band: null,
+        overall_band: estimateOverallBand(normalized.overall_feedback.estimated_score),
+        word_count: countWords(answer),
+        scores_json: buildScoresJson(normalized),
+        feedback_json: normalized,
+      })
+      .select("id")
+      .single();
+
+    if (saveError || !savedAttempt) {
+      console.error("Admin analyze answer save error:", saveError);
+      return NextResponse.json(
+        { error: "分析完成，但保存学生作文记录失败。" },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({ ...normalized, attempt_id: savedAttempt.id, model: modelConfig.model, model_label: modelConfig.label });
   } catch (error) {
     console.error("Analyze answer API error:", error);
     return NextResponse.json(

@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 
 import { requireUser } from "@/lib/auth/require-user";
+import { PTE_FIBR_WITH_STATUS_SELECT } from "@/lib/pte/select-fields";
 
 import Tag from "@/components/ui/tag";
 
@@ -39,7 +40,7 @@ export default async function FibrQuestionDetailPage({
     .from(
       "v_pte_fibr_with_user_status",
     )
-    .select("*")
+    .select(PTE_FIBR_WITH_STATUS_SELECT)
     .eq("id", id)
     .single();
 
@@ -98,13 +99,13 @@ export default async function FibrQuestionDetailPage({
       <div className="mt-1">
         {/* Content */}
 
-        <section className="space-y-6">
+        <section className="lofty-question-detail space-y-6">
           {/* Question */}
 
-          <section className="rounded border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm sm:p-7">
+          <section className="rounded border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm sm:p-7">
             {/* Tags */}
 
-            <div className="mb-1 flex items-center justify-between gap-4">
+            <div className="mb-1 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               {/* left */}
 
               <Link href="/pte/reading/fibr">
@@ -192,7 +193,7 @@ export default async function FibrQuestionDetailPage({
             {/* Title */}
 
             <div className="mt-8">
-              <h1 className="text-xl font-semibold leading-8 text-[var(--text)] sm:text-2xl">
+              <h1 className="break-words text-xl font-semibold leading-8 text-[var(--text)] sm:text-2xl">
                 {
                   question.question_title
                 }

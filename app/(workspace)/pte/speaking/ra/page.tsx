@@ -1,4 +1,14 @@
 import { requireUser } from "@/lib/auth/require-user";
+import { PTE_QUESTION_INFO_SELECT } from "@/lib/pte/select-fields";
+import {
+  PTE_QUESTION_BANK_PAGE_SIZE,
+  loadPaginatedPteQuestionBank,
+} from "@/lib/pte/question-bank-server";
+import { parsePteQuestionBankFilters } from "@/lib/pte/question-bank-pagination";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { PTE_RA_BANK_CONFIG } from "@/lib/pte/question-bank-presets";
+import { applyPteQuestionStatus, loadPteQuestionStatusMap } from "@/lib/pte/question-status";
+import { RA_PRONUNCIATION_DRILLS } from "@/content/pte/ra-pronunciation-drills";
 import RaPageClient from "./ra-page-client";
 
 type RaQuestionWithStatus = {
@@ -29,45 +39,86 @@ type RaQuestionWithStatus = {
   is_wrong_question: boolean;
 };
 
-export default async function PteSpeakingPage() {
-  const { supabase } = await requireUser("/pte/speaking/ra");
+type PageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
-  const { data: questionsData, error: questionsError } = await supabase
-    .schema("views")
-    .from("v_pte_ra_with_user_status")
-    .select("*")
-    .eq("question_type", "RA")
-    .order("created_at", { ascending: false })
-    .limit(1500);
+export default async function PteSpeakingPage({ searchParams }: PageProps) {
+  const { supabase, user } = await requireUser("/pte/speaking/ra");
+  const admin = createAdminClient();
+  const filters = parsePteQuestionBankFilters(await searchParams);
+  const databaseFilters = { ...filters, page: Math.max(1, filters.page - 2) };
 
-  const questions = (questionsData ?? []).map((q) => ({
-    ...q,
-    is_practiced: q.is_practiced ?? false,
-    attempt_count: q.attempt_count ?? 0,
-    correct_count: q.correct_count ?? 0,
-    wrong_count: q.wrong_count ?? 0,
-    completed_count: q.completed_count ?? 0,
-    last_attempt_at: q.last_attempt_at ?? null,
-    latest_score: q.latest_score ?? null,
-    best_score: q.best_score ?? null,
-    is_wrong_question: q.is_wrong_question ?? false,
-  })) as RaQuestionWithStatus[];
+  const [questionBank, { data: questionInfo }, staticStatusMap] = await Promise.all([
+    loadPaginatedPteQuestionBank({
+      supabase,
+      admin,
+      userId: user.id,
+      filters: databaseFilters,
+      config: PTE_RA_BANK_CONFIG,
+    }),
+    supabase
+      .from("all_question_info")
+      .select(PTE_QUESTION_INFO_SELECT)
+      .eq("questions", "RA")
+      .single(),
+    filters.page <= 2
+      ? loadPteQuestionStatusMap({
+          admin,
+          userId: user.id,
+          questionSource: "ra",
+          questionIds: RA_PRONUNCIATION_DRILLS.map((question) => question.id),
+        })
+      : Promise.resolve(new Map()),
+  ]);
 
-  const { data: questionInfo } = await supabase
-    .from("all_question_info")
-    .select("*")
-    .eq("questions", "RA")
-    .single();
+  const staticQuestions = RA_PRONUNCIATION_DRILLS.map((question) =>
+    applyPteQuestionStatus(
+      {
+        id: question.id,
+        question_text: question.question_text,
+        question_type: "RA",
+        source_platform: "lofty-static",
+        source_question_id: `RA-PRON-${question.id.slice(-3)}`,
+        difficulty_level: null,
+        tags: question.tags,
+        is_prediction: true,
+        audio_url: null,
+        audio_duration_seconds: null,
+        ai_voice: null,
+        usage_count: null,
+        created_at: "2026-09-20T00:00:00.000Z",
+        updated_at: "2026-09-20T00:00:00.000Z",
+        is_real_exam: false,
+      },
+      staticStatusMap.get(question.id),
+    ),
+  );
+  const totalPages = 2 + questionBank.totalPages;
+  const currentPage = filters.page <= 2 ? filters.page : 2 + questionBank.currentPage;
+  const questions = currentPage <= 2
+    ? staticQuestions.slice((currentPage - 1) * PTE_QUESTION_BANK_PAGE_SIZE, currentPage * PTE_QUESTION_BANK_PAGE_SIZE)
+    : questionBank.questions;
 
   return (
     <>
-      {questionsError ? (
+      {questionBank.error ? (
         <section className="round border border-[color:var(--danger)]/30 bg-[var(--danger-soft)] p-5 text-[var(--danger)] shadow-sm">
-          RA 加载失败：{questionsError.message}
+          RA 加载失败：{questionBank.error.message}
         </section>
       ) : (
         <div className="mt-1">
-          <RaPageClient questions={questions} questionInfo={questionInfo} />
+          <RaPageClient
+            questions={questions as RaQuestionWithStatus[]}
+            questionInfo={questionInfo}
+            filters={filters}
+            pagination={{
+              currentPage,
+              pageSize: PTE_QUESTION_BANK_PAGE_SIZE,
+              totalCount: RA_PRONUNCIATION_DRILLS.length + questionBank.totalCount,
+              totalPages,
+            }}
+          />
         </div>
       )}
     </>

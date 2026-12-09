@@ -1,8 +1,11 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
+
 import { getAchievementStatsForUser } from "@/lib/achievements/stats";
 import type { QuestionTypeStat } from "@/lib/achievements/types";
 import type { ServerSupabaseClient } from "@/lib/auth/server-auth";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 const MODULES = [
   { id: "listening", label: "听力" },
@@ -28,6 +31,8 @@ export const QUESTION_TYPE_LABELS: Record<string, string> = {
   sst: "SST",
   swt: "SWT",
   wfd: "WFD",
+  ielts_reading: "IELTS Reading",
+  ielts_listening: "IELTS Listening",
 };
 
 const PREDICTION_QUESTION_TYPES = [
@@ -46,6 +51,11 @@ const PREDICTION_QUESTION_TYPES = [
   { table: "sst", statType: "sst", label: "SST" },
   { table: "hiw", statType: "hiw", label: "HIW" },
   { table: "wfd", statType: "wfd", label: "WFD" },
+] as const;
+
+const IELTS_QUESTION_SETS = [
+  { statType: "ielts_reading", label: "IELTS Reading", total: 15 * 4 * 40 },
+  { statType: "ielts_listening", label: "IELTS Listening", total: 6 * 4 * 40 },
 ] as const;
 
 type RawQuestionStatRow = {
@@ -112,29 +122,40 @@ function getRecentSevenDayKeys() {
   });
 }
 
-async function getPredictionQuestionSets(supabase: ServerSupabaseClient) {
-  const entries = await Promise.all(
-    PREDICTION_QUESTION_TYPES.map(async (item) => {
-      const { data, error } = await supabase.schema("pte").from(item.table).select("id").eq("is_prediction", true).limit(5000);
-      if (error) {
-        console.error(`Prediction count query failed for ${item.table}:`, error.message);
-        return [item.statType, { ...item, ids: new Set<string>() }] as const;
-      }
+const getCachedPredictionQuestionEntries = unstable_cache(
+  async () => {
+    const supabase = createAdminClient();
+    return Promise.all(
+      PREDICTION_QUESTION_TYPES.map(async (item) => {
+        const { data, error } = await supabase.schema("pte").from(item.table).select("id").eq("is_prediction", true).limit(5000);
+        if (error) {
+          console.error(`Prediction count query failed for ${item.table}:`, error.message);
+          return { ...item, ids: [] as string[] };
+        }
 
-      return [item.statType, { ...item, ids: new Set((data ?? []).map((row) => String(row.id))) }] as const;
-    }),
+        return { ...item, ids: (data ?? []).map((row) => String(row.id)) };
+      }),
+    );
+  },
+  ["pte-prediction-question-ids-v1"],
+  { revalidate: 600 },
+);
+
+async function getPredictionQuestionSets() {
+  const entries = await getCachedPredictionQuestionEntries();
+  return new Map<string, { statType: string; label: string; table: string; ids: Set<string> }>(
+    entries.map((entry) => [entry.statType, { ...entry, ids: new Set(entry.ids) }]),
   );
-
-  return new Map<string, (typeof entries)[number][1]>(entries);
 }
 
-async function getQuestionTypeCompletionData(supabase: ServerSupabaseClient, userId: string) {
+async function getPteQuestionTypeCompletionData(supabase: ServerSupabaseClient, userId: string) {
   const [predictionSets, { data: rawStats, error }] = await Promise.all([
-    getPredictionQuestionSets(supabase),
+    getPredictionQuestionSets(),
     supabase
       .from("student_question_stats")
       .select("question_source, question_id, completed_count, is_practiced")
       .eq("user_id", userId)
+      .eq("exam_type", "PTE")
       .returns<RawQuestionStatRow[]>(),
   ]);
 
@@ -165,7 +186,38 @@ async function getQuestionTypeCompletionData(supabase: ServerSupabaseClient, use
   }).filter((item) => item.total > 0 || item.completed > 0);
 }
 
-async function getRecentStudyTimeData(supabase: ServerSupabaseClient, userId: string) {
+async function getIeltsQuestionTypeCompletionData(supabase: ServerSupabaseClient, userId: string) {
+  const { data: rawStats, error } = await supabase
+    .from("student_question_stats")
+    .select("question_source, question_id, completed_count, is_practiced")
+    .eq("user_id", userId)
+    .eq("exam_type", "IELTS")
+    .in("question_source", IELTS_QUESTION_SETS.map((item) => item.statType))
+    .returns<RawQuestionStatRow[]>();
+
+  if (error) throw new Error(`读取 IELTS 完成度失败：${error.message}`);
+
+  const practicedByType = new Map<string, Set<string>>();
+  for (const row of rawStats ?? []) {
+    if (!row.question_id || (!row.is_practiced && (row.completed_count ?? 0) <= 0)) continue;
+    const type = normalizeQuestionType(row.question_source);
+    const current = practicedByType.get(type) ?? new Set<string>();
+    current.add(String(row.question_id));
+    practicedByType.set(type, current);
+  }
+
+  return IELTS_QUESTION_SETS.map((item) => {
+    const completed = practicedByType.get(item.statType)?.size ?? 0;
+    return {
+      type: item.label,
+      completed,
+      total: item.total,
+      completion: item.total > 0 ? round((completed / item.total) * 100) : 0,
+    };
+  });
+}
+
+async function getRecentStudyTimeData(supabase: ServerSupabaseClient, userId: string, examType: "PTE" | "IELTS") {
   const dayKeys = getRecentSevenDayKeys();
   const start = new Date();
   start.setDate(start.getDate() - 6);
@@ -175,6 +227,7 @@ async function getRecentStudyTimeData(supabase: ServerSupabaseClient, userId: st
     .from("student_attempts")
     .select("submitted_at, duration_seconds")
     .eq("user_id", userId)
+    .eq("exam_type", examType)
     .in("status", ["completed", "submitted"])
     .gte("submitted_at", start.toISOString())
     .not("submitted_at", "is", null)
@@ -198,10 +251,14 @@ async function getRecentStudyTimeData(supabase: ServerSupabaseClient, userId: st
 }
 
 export async function getPteAnalyticsForUser(supabase: ServerSupabaseClient, userId: string) {
+  return getLearningAnalyticsForUser(supabase, userId, "PTE");
+}
+
+export async function getLearningAnalyticsForUser(supabase: ServerSupabaseClient, userId: string, examType: "PTE" | "IELTS") {
   const [{ overview, questionTypeStats }, questionTypeCompletionData, recentStudyTimeData] = await Promise.all([
-    getAchievementStatsForUser(supabase, userId),
-    getQuestionTypeCompletionData(supabase, userId),
-    getRecentStudyTimeData(supabase, userId),
+    getAchievementStatsForUser(supabase, userId, { examType }),
+    examType === "PTE" ? getPteQuestionTypeCompletionData(supabase, userId) : getIeltsQuestionTypeCompletionData(supabase, userId),
+    getRecentStudyTimeData(supabase, userId, examType),
   ]);
   const moduleData = aggregateModules(questionTypeStats);
   const practicedQuestionTypes = questionTypeStats.filter((stat) => stat.completed > 0);
@@ -228,3 +285,5 @@ export async function getPteAnalyticsForUser(supabase: ServerSupabaseClient, use
     hasStudyTime: moduleData.some((item) => item.studyMinutes > 0),
   };
 }
+
+export type LearningAnalytics = Awaited<ReturnType<typeof getLearningAnalyticsForUser>>;

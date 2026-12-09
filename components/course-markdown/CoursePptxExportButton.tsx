@@ -35,7 +35,7 @@ export default function CoursePptxExportButton() {
 
   return (
     <div ref={rootRef} className="relative">
-      {status ? <div className={`absolute right-14 top-1/2 max-w-[220px] -translate-y-1/2 whitespace-nowrap rounded-[var(--radius-sm)] border bg-[var(--card)] px-3 py-2 text-xs font-semibold shadow-[var(--shadow-md)] ${error ? "border-[var(--danger)]/35 text-[var(--danger)]" : "border-[var(--border)] text-[var(--text-soft)]"}`}>{status}</div> : null}
+      {status ? <div className={`absolute right-14 top-1/2 w-[min(220px,calc(100vw-5rem))] -translate-y-1/2 whitespace-normal rounded-[var(--radius-sm)] border bg-[var(--card)] px-3 py-2 text-xs font-semibold shadow-[var(--shadow-md)] ${error ? "border-[var(--danger)]/35 text-[var(--danger)]" : "border-[var(--border)] text-[var(--text-soft)]"}`}>{status}</div> : null}
       <button type="button" onClick={() => setConfirmOpen(true)} disabled={isExporting} className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] text-[var(--primary)] shadow-[var(--shadow-lg)] transition hover:bg-[var(--bg-soft)] disabled:cursor-wait disabled:opacity-70" aria-label="导出幻灯片" title="导出幻灯片">
         {isExporting ? <LoaderCircle size={19} className="animate-spin" /> : error ? <TriangleAlert size={19} /> : progress ? <Check size={19} /> : <FileDown size={19} />}
       </button>

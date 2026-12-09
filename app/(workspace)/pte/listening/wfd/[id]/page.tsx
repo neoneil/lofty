@@ -1,17 +1,20 @@
 import Link from "next/link";
-import AudioPlayer from "@/components/site/AudioPlayer";
 import { requireUser } from "@/lib/auth/require-user";
+import { PTE_WFD_WITH_STATUS_SELECT } from "@/lib/pte/select-fields";
 import WfdDetailClient from "./wfd-detail-client";
 import Tag from "@/components/ui/tag";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui-v2/button";
+import { normalizePublicStorageUrl } from "@/lib/storage/public-url";
+import { PteVoiceAudioPlayer } from "@/components/pte-ai-audio/pte-voice-audio-player";
+import { hasCompletePteAiAudioMetadata } from "@/lib/pte-ai-audio/voices";
 type PageProps = {
   params: Promise<{
     id: string;
   }>;
 };
 function getPublicAudioUrl(path: string) {
-  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/pte-audio/${path}`;
+  return normalizePublicStorageUrl(path, "pte-audio");
 }
 export default async function WfdQuestionDetailPage({ params }: PageProps) {
   const { id } = await params;
@@ -21,7 +24,7 @@ export default async function WfdQuestionDetailPage({ params }: PageProps) {
   const { data: question, error } = await supabase
     .schema("views")
     .from("v_pte_wfd_with_user_status")
-    .select("*")
+    .select(PTE_WFD_WITH_STATUS_SELECT)
     .eq("id", id)
     .single();
 
@@ -35,11 +38,20 @@ export default async function WfdQuestionDetailPage({ params }: PageProps) {
     );
   }
 
+  const { data: wfdMeta } = await supabase
+    .schema("pte")
+    .from("wfd")
+    .select("audio_status, audio_url, ai_voice, ai_image")
+    .eq("id", id)
+    .maybeSingle();
+
+  const aiImageUrl = typeof wfdMeta?.ai_image === "string" && wfdMeta.ai_image.trim() ? normalizePublicStorageUrl(wfdMeta.ai_image, "pte-images") : null;
+
   return (
     <>
       <div className="mt-1">
         {/* Content */}
-        <section className="space-y-6">
+        <section className="lofty-question-detail space-y-6">
           {/* Question */}
           <section className="rounded border border-[var(--border)] bg-[var(--card)] p-6 shadow-[var(--shadow-sm)] sm:p-7">
             {/* Tags */}
@@ -55,10 +67,6 @@ export default async function WfdQuestionDetailPage({ params }: PageProps) {
               {/* right */}
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <Tag tone="theme">WFD</Tag>
-
-                {question.source_question_id ? (
-                  <Tag tone="neutral">{question.source_question_id}</Tag>
-                ) : null}
 
                 <Tag tone="yellow">考试原题</Tag>
 
@@ -94,11 +102,20 @@ export default async function WfdQuestionDetailPage({ params }: PageProps) {
 
             {question.audio_url ? (
               <div className="mx-auto mt-8 w-full max-w-[50%] max-lg:max-w-[72%] max-sm:max-w-full">
-                <AudioPlayer
-                  url={getPublicAudioUrl(question.audio_url)}
+                <PteVoiceAudioPlayer
+                  key={question.id}
+                  questionType="wfd"
+                  questionId={question.id}
+                  fallbackUrl={getPublicAudioUrl(question.audio_url)}
+                  aiAudioReady={hasCompletePteAiAudioMetadata({
+                    questionType: "wfd",
+                    questionId: question.id,
+                    audioStatus: wfdMeta?.audio_status,
+                    aiVoice: wfdMeta?.ai_voice,
+                    audioUrl: wfdMeta?.audio_url,
+                  })}
                   autoPlay
-                  countdown={10}
-                  size="compact"
+                  countdown={3}
                 />
               </div>
             ) : (
@@ -107,7 +124,7 @@ export default async function WfdQuestionDetailPage({ params }: PageProps) {
               </div>
             )}
 
-            <WfdDetailClient question={question} />
+            <WfdDetailClient question={question} aiImageUrl={aiImageUrl} />
           </section>
         </section>
       </div>

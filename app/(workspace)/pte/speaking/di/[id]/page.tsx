@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { requireUser } from "@/lib/auth/require-user";
+import { PTE_DI_WITH_STATUS_SELECT } from "@/lib/pte/select-fields";
 import Tag from "@/components/ui/tag";
 import { Button } from "@/components/ui-v2/button";
 import DiDetailClient from "./di-detail-client";
@@ -18,7 +19,7 @@ export default async function DiQuestionDetailPage({ params }: PageProps) {
   const { data: question, error } = await supabase
     .schema("views")
     .from("v_pte_di_with_user_status")
-    .select("*")
+    .select(PTE_DI_WITH_STATUS_SELECT)
     .eq("id", id)
     .single();
 
@@ -40,7 +41,7 @@ export default async function DiQuestionDetailPage({ params }: PageProps) {
 
   return (
     <div className="mt-1">
-      <section className="space-y-6">
+      <section className="lofty-question-detail space-y-6">
         <section className="rounded border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm sm:p-7">
           <div className="mb-1 flex items-center justify-between gap-4">
             <Link href="/pte/speaking/di">
@@ -52,10 +53,6 @@ export default async function DiQuestionDetailPage({ params }: PageProps) {
 
             <div className="flex flex-wrap items-center justify-end gap-2">
               <Tag tone="theme">DI</Tag>
-
-              {question.source_platform ? (
-                <Tag tone="neutral">{question.source_platform}</Tag>
-              ) : null}
 
               {question.is_real_exam ? <Tag tone="yellow">考试原题</Tag> : null}
 

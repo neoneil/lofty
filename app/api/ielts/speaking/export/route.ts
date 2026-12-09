@@ -1,13 +1,14 @@
 import { NextRequest } from "next/server";
 import { PDFDocument, StandardFonts, rgb, degrees, PDFFont } from "pdf-lib";
 import { requireUser } from "@/lib/auth/require-user";
+import { getStudentAccess } from "@/lib/access/student-access";
 
 type SpeakingPart1Question = {
     id: number;
     topic_title: string;
     question_number: number;
     question_text: string;
-    answer_text: string;
+    answer_text?: string | null;
 };
 
 type SpeakingPart2Topic = {
@@ -48,6 +49,8 @@ type ExportPayload =
         category: string;
     };
 
+const PART1_COLUMNS = "id, topic_title, question_number, question_text";
+const PART2_COLUMNS = "id, chinese_title, english_title, part2_question, cue_card_1, cue_card_2, cue_card_3, cue_card_4, part3_q1, part3_q2, part3_q3, part3_q4, part3_q5, part3_q6, part3_q7, part3_q8, part3_q9, part3_q10, category, difficulty, status, sort_order";
 const PAGE_WIDTH = 595.28;
 const PAGE_HEIGHT = 841.89;
 const MARGIN_X = 50;
@@ -194,7 +197,9 @@ function addWatermarkAndFooter(
 export async function POST(req: NextRequest) {
     try {
         const payload = (await req.json()) as ExportPayload;
-        const { supabase } = await requireUser("/ielts/speaking");
+        const { supabase, user } = await requireUser("/ielts/speaking");
+        const access = await getStudentAccess(user.id, user.email ?? null);
+        if (access.accountType === "ordinary") return Response.json({ message: "下载功能需要 AI 会员权限。" }, { status: 403 });
 
         const pdfDoc = await PDFDocument.create();
         const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
@@ -254,23 +259,25 @@ export async function POST(req: NextRequest) {
                 supabase
                     .schema("ielts")
                     .from("ielts_speaking_part1_questions")
-                    .select("*")
+                    .select(PART1_COLUMNS)
                     .order("topic_title", { ascending: true })
                     .order("question_number", { ascending: true }),
                 supabase
                     .schema("ielts")
                     .from("ielts_speaking_part2_3")
-                    .select("*")
+                    .select(PART2_COLUMNS)
                     .eq("status", "published")
                     .order("sort_order", { ascending: true }),
             ]);
 
             if (part1Result.error) {
-                return new Response(`Failed to load Part 1 data: ${part1Result.error.message}`, { status: 500 });
+                console.error("IELTS speaking export Part 1 error:", part1Result.error);
+                return new Response("Failed to load Part 1 data.", { status: 500 });
             }
 
             if (part2Result.error) {
-                return new Response(`Failed to load Part 2/3 data: ${part2Result.error.message}`, { status: 500 });
+                console.error("IELTS speaking export Part 2/3 error:", part2Result.error);
+                return new Response("Failed to load Part 2/3 data.", { status: 500 });
             }
 
             const part1Items = (part1Result.data ?? []) as SpeakingPart1Question[];
@@ -298,8 +305,10 @@ export async function POST(req: NextRequest) {
 
                 drawLine(`Question ${item.question_number}`, { size: SMALL_SIZE, bold: true, color: [0.35, 0.35, 0.35] });
                 drawLine(item.question_text || "", { bold: true });
-                addGap(1);
-                drawLine(item.answer_text || "");
+                if (item.answer_text) {
+                    addGap(1);
+                    drawLine(item.answer_text);
+                }
                 addGap(8);
             }
 
@@ -362,7 +371,7 @@ export async function POST(req: NextRequest) {
             let query = supabase
                 .schema("ielts")
                 .from("ielts_speaking_part1_questions")
-                .select("*")
+                .select(PART1_COLUMNS)
                 .order("topic_title", { ascending: true })
                 .order("question_number", { ascending: true });
 
@@ -373,7 +382,8 @@ export async function POST(req: NextRequest) {
             const { data, error } = await query;
 
             if (error) {
-                return new Response(`Failed to load Part 1 data: ${error.message}`, {
+                console.error("IELTS speaking export Part 1 error:", error);
+                return new Response("Failed to load Part 1 data.", {
                     status: 500,
                 });
             }
@@ -409,8 +419,10 @@ export async function POST(req: NextRequest) {
                 });
 
                 drawLine(item.question_text || "", { bold: true });
-                addGap(1);
-                drawLine(item.answer_text || "");
+                if (item.answer_text) {
+                    addGap(1);
+                    drawLine(item.answer_text);
+                }
                 addGap(8);
             }
 
@@ -432,7 +444,7 @@ export async function POST(req: NextRequest) {
         let query = supabase
             .schema("ielts")
             .from("ielts_speaking_part2_3")
-            .select("*")
+            .select(PART2_COLUMNS)
             .eq("status", "published")
             .order("sort_order", { ascending: true });
 
@@ -443,7 +455,8 @@ export async function POST(req: NextRequest) {
         const { data, error } = await query;
 
         if (error) {
-            return new Response(`Failed to load Part 2/3 data: ${error.message}`, {
+            console.error("IELTS speaking export Part 2/3 error:", error);
+            return new Response("Failed to load Part 2/3 data.", {
                 status: 500,
             });
         }

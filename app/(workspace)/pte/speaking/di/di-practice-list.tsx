@@ -1,7 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState } from "react";
+import { getPtePracticeListLayoutClass, PtePracticeViewToggle, type PtePracticeViewMode } from "@/components/pte/pte-practice-view-toggle";
+
+import { PendingNavigationLink as Link } from "@/components/navigation/pending-navigation-link";
+import { useState } from "react";
 import ScorePercentProgress from "@/components/ui/score-percent-progress";
 import Tag from "@/components/ui/tag";
 import { saveQuestionOrder } from "@/lib/question-order";
@@ -12,7 +14,6 @@ import {
   ChartNoAxesColumn,
   CheckCircle2,
   CircleDashed,
-  Fingerprint,
   ImageIcon,
   Mic,
   Sparkles,
@@ -51,8 +52,6 @@ type Question = {
   best_score: number | null;
   is_wrong_question: boolean;
 };
-
-const PAGE_SIZE = 10;
 
 function getTags(question: Question) {
   return [formatVisualTypeTag(question.tag1), formatConfidenceTag(question.tag2)]
@@ -93,27 +92,21 @@ function getDisplayTitle(question: Question) {
 
 export default function DiPracticeList({
   initialQuestions,
+  pagination,
+  onPageChange,
 }: {
   initialQuestions: Question[];
+  pagination: {
+    currentPage: number;
+    pageSize: number;
+    totalCount: number;
+    totalPages: number;
+  };
+  onPageChange: (page: number) => void;
 }) {
   const questionIds = initialQuestions.map((q) => q.id);
-  const [currentPage, setCurrentPage] = useState(1);
-
-  const totalPages = Math.max(
-    1,
-    Math.ceil(initialQuestions.length / PAGE_SIZE),
-  );
-  const safeCurrentPage = Math.min(currentPage, totalPages);
-
-  const paginatedQuestions = useMemo(() => {
-    const startIndex = (safeCurrentPage - 1) * PAGE_SIZE;
-    return initialQuestions.slice(startIndex, startIndex + PAGE_SIZE);
-  }, [safeCurrentPage, initialQuestions]);
-
-  const goToPage = (page: number) => {
-    setCurrentPage(page);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  const [viewMode, setViewMode] = useState<PtePracticeViewMode>("grid");
+  const safeCurrentPage = Math.min(pagination.currentPage, pagination.totalPages);
 
   return (
     <section className="mx-auto block w-full max-w-7xl px-4 sm:px-6 lg:max-w-[84%] lg:px-0">
@@ -134,18 +127,21 @@ export default function DiPracticeList({
               <div className="text-sm text-[var(--text-soft)]">
                 当前题目数量：
                 <span className="ml-1 font-semibold text-[var(--primary)]">
-                  {initialQuestions.length}
+                  {pagination.totalCount}
                 </span>
               </div>
             </div>
           </div>
 
-          <Tag tone="theme">DI</Tag>
+          <div className="flex items-center gap-2">
+            <PtePracticeViewToggle value={viewMode} onChange={setViewMode} />
+            <Tag tone="theme">DI</Tag>
+          </div>
         </div>
       </div>
 
-      <div className="mx-auto w-[97.5%] space-y-1">
-        {paginatedQuestions.map((item, index) => {
+      <div className={getPtePracticeListLayoutClass(viewMode)}>
+        {initialQuestions.map((item, index) => {
           const tags = getTags(item);
 
           return (
@@ -157,16 +153,16 @@ export default function DiPracticeList({
               }}
               className="block"
             >
-              <article className="group rounded-[var(--radius-md)] bg-[var(--card)] shadow-[var(--shadow-sm)] transition-all duration-300 hover:-translate-y-[1px] hover:shadow-[var(--shadow-md)]">
+              <article data-pte-view={viewMode} className="pte-practice-card group rounded-[var(--radius-md)] bg-[var(--card)] shadow-[var(--shadow-sm)] transition-all duration-300 hover:-translate-y-[1px] hover:shadow-[var(--shadow-md)]">
                 <div className="relative">
                   <div className="absolute inset-0 bg-gradient-to-r from-[var(--primary)]/[0.025] via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
 
-                  <div className="relative flex items-start justify-center gap-5 px-5 py-4 sm:px-6">
-                    <div className="w-full max-w-3xl">
-                      <div className="mb-2.5 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                        <div className="flex flex-wrap items-center gap-2">
+                  <div className="pte-practice-card-body relative flex items-start justify-center gap-5 px-5 py-4 sm:px-6">
+                    <div className="pte-practice-card-content w-full max-w-3xl">
+                      <div className="pte-practice-meta mb-2.5 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                        <div className="pte-practice-badge-cloud flex flex-wrap items-center gap-2">
                           <Badge className="gap-1.5 px-2.5 py-1">
-                            {(safeCurrentPage - 1) * PAGE_SIZE + index + 1}
+                            {(safeCurrentPage - 1) * pagination.pageSize + index + 1}
                           </Badge>
 
                           <Badge
@@ -176,16 +172,6 @@ export default function DiPracticeList({
                             <Mic size={12} />
                             DI
                           </Badge>
-
-                          {item.source_platform ? (
-                            <Badge
-                              variant="secondary"
-                              className="gap-1.5 px-2.5 py-1"
-                            >
-                              <Fingerprint size={12} />
-                              {item.source_platform}
-                            </Badge>
-                          ) : null}
 
                           {item.image_url ? (
                             <Badge
@@ -215,7 +201,7 @@ export default function DiPracticeList({
                           ) : null}
                         </div>
 
-                        <div className="mr-2 flex flex-wrap items-center gap-2">
+                        <div className="pte-practice-status-row mr-2 flex flex-wrap items-center gap-2">
                           {item.is_practiced ? (
                             <Badge
                               variant="success"
@@ -236,7 +222,7 @@ export default function DiPracticeList({
                         </div>
                       </div>
 
-                      <p className="text-[15px] font-medium leading-7 tracking-[0.01em] text-[var(--text)] transition-colors duration-300 sm:text-[16px] sm:leading-8">
+                      <p className="pte-practice-title text-[15px] font-medium leading-7 tracking-[0.01em] text-[var(--text)] transition-colors duration-300 sm:text-[16px] sm:leading-8">
                         {getDisplayTitle(item)}
                       </p>
 
@@ -251,7 +237,7 @@ export default function DiPracticeList({
                       ) : null}
                     </div>
 
-                    <div className="hidden w-[95px] flex-shrink-0 items-center justify-center md:flex">
+                    <div className="pte-practice-progress hidden w-[95px] flex-shrink-0 items-center justify-center md:flex">
                       <ScorePercentProgress score={item.best_score} />
                     </div>
                   </div>
@@ -264,8 +250,8 @@ export default function DiPracticeList({
 
       <Pagination
         currentPage={safeCurrentPage}
-        totalPages={totalPages}
-        onPageChange={goToPage}
+        totalPages={pagination.totalPages}
+        onPageChange={onPageChange}
       />
     </section>
   );

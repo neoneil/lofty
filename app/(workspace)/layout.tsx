@@ -1,5 +1,5 @@
 import { AppLayout } from "@/components/layout-v2/app-layout";
-import { getAdminAccess } from "@/lib/auth/admin-access";
+import { getStudentAccess } from "@/lib/access/student-access";
 import { requireUser } from "@/lib/auth/require-user";
 
 export const dynamic = "force-dynamic";
@@ -11,15 +11,17 @@ export default async function WorkspaceLayout({
 }) {
 
   const context = await requireUser();
-  const canAccessAdmin = await getAdminAccess(context);
+  const access = await getStudentAccess(context.user.id, context.user.email ?? null);
 
   return (
 
-    <AppLayout user={context.user} canAccessAdmin={canAccessAdmin}>
+    <div className="lofty-v2">
+    <AppLayout user={context.user} canAccessAdmin={access.isAdmin} examType={access.examType} accountType={access.accountType} accessUntil={access.accessUntil}>
 
       {children}
 
     </AppLayout>
+    </div>
 
   );
 

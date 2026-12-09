@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { usePteQuestionNavigation } from "@/lib/question-order-client";
 
 import {
   closestCenter,
@@ -23,13 +24,15 @@ import {
 
 import { CSS } from "@dnd-kit/utilities";
 
-import { ChevronLeft, ChevronRight, GripVertical } from "lucide-react";
+import { ChevronLeft, GripVertical } from "lucide-react";
 
-import { getQuestionOrder } from "@/lib/question-order";
+
+import DictionaryText from "@/components/dictionary/dictionary-text";
 
 import Tag from "@/components/ui/tag";
 
 import { Button } from "@/components/ui-v2/button";
+import { PteNextQuestionButton } from "@/components/pte/pte-next-question-button";
 
 type Question = {
   id: string;
@@ -190,7 +193,7 @@ function SortableSentence({
           </div>
 
           <p className="text-[15px] leading-6 text-[var(--text-soft)]">
-            {sentence.text}
+            <DictionaryText text={sentence.text} />
           </p>
         </div>
       </div>
@@ -213,25 +216,7 @@ export default function RoDetailClient({ question, attempts }: Props) {
 
   const [saving, setSaving] = useState(false);
 
-  const { prevQuestionId, nextQuestionId, questionNumber } = useMemo(() => {
-    const ids = getQuestionOrder("ro");
-
-    const currentIndex = ids.findIndex((qId) => qId === question.id);
-
-    if (currentIndex === -1) {
-      return {
-        prevQuestionId: null,
-        nextQuestionId: null,
-        questionNumber: 0,
-      };
-    }
-
-    return {
-      prevQuestionId: currentIndex > 0 ? ids[currentIndex - 1] : null,
-      nextQuestionId: currentIndex < ids.length - 1 ? ids[currentIndex + 1] : null,
-      questionNumber: currentIndex + 1,
-    };
-  }, [question.id]);
+  const { prevQuestionId, nextQuestionId, questionNumber } = usePteQuestionNavigation("ro", question.id);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -320,7 +305,7 @@ export default function RoDetailClient({ question, attempts }: Props) {
     <section className="mt-8 space-y-8">
       {/* Navigation */}
 
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <Tag tone="theme">RO {questionNumber}</Tag>
 
@@ -340,12 +325,7 @@ export default function RoDetailClient({ question, attempts }: Props) {
           ) : null}
 
           {nextQuestionId ? (
-            <Link href={`/pte/reading/ro/${nextQuestionId}`}>
-              <Button variant="primary" className="gap-1.5">
-                Next
-                <ChevronRight size={16} />
-              </Button>
-            </Link>
+            <PteNextQuestionButton key={question.id} href={`/pte/reading/ro/${nextQuestionId}`} />
           ) : null}
         </div>
       </div>
@@ -440,7 +420,7 @@ export default function RoDetailClient({ question, attempts }: Props) {
                 </div>
 
                 <p className="text-[15px] leading-6 text-[var(--text-soft)]">
-                  {sentence}
+                  <DictionaryText text={sentence} />
                 </p>
               </div>
             ))}

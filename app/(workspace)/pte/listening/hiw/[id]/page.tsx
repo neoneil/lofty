@@ -1,10 +1,12 @@
 import Link from "next/link";
 import AudioPlayer from "@/components/site/AudioPlayer";
 import { requireUser } from "@/lib/auth/require-user";
+import { PTE_HIW_QUESTION_SELECT } from "@/lib/pte/select-fields";
 import Tag from "@/components/ui/tag";
 import { Button } from "@/components/ui-v2/button";
 import { ArrowLeft } from "lucide-react";
 import HiwDetailClient from "./hiw-detail-client";
+import { normalizePublicStorageUrl } from "@/lib/storage/public-url";
 
 type PageProps = {
   params: Promise<{
@@ -25,7 +27,7 @@ export default async function HiwQuestionDetailPage({ params }: PageProps) {
     );
   }
 
-  const { data: question, error } = await supabase.schema("pte").from("hiw").select("*").eq("id", parsedId).single();
+  const { data: question, error } = await supabase.schema("pte").from("hiw").select(PTE_HIW_QUESTION_SELECT).eq("id", parsedId).single();
 
   if (error || !question) {
     return (
@@ -45,7 +47,7 @@ export default async function HiwQuestionDetailPage({ params }: PageProps) {
 
   return (
     <div className="mt-1">
-      <section className="space-y-6">
+      <section className="lofty-question-detail space-y-6">
         <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] p-5 shadow-[var(--shadow-sm)] sm:p-7">
           <div className="mb-1 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <Link href="/pte/listening/hiw">
@@ -56,7 +58,6 @@ export default async function HiwQuestionDetailPage({ params }: PageProps) {
             </Link>
             <div className="flex flex-wrap items-center gap-2 sm:justify-end">
               <Tag tone="theme">HIW</Tag>
-              {question.source_question_id ? <Tag tone="neutral">{question.source_question_id}</Tag> : null}
               {question.is_prediction ? <Tag tone="purple">Prediction</Tag> : null}
               {stat?.is_practiced ? <Tag tone="green">已练习</Tag> : <Tag tone="neutral">未练习</Tag>}
               {stat?.is_in_wrong_book ? <Tag tone="pink">错题</Tag> : null}
@@ -78,7 +79,7 @@ export default async function HiwQuestionDetailPage({ params }: PageProps) {
 
           {question.audio_url ? (
             <div className="mx-auto mt-8 w-full max-w-[50%] max-lg:max-w-[72%] max-sm:max-w-full">
-              <AudioPlayer url={question.audio_url} autoPlay countdown={10} size="compact" />
+              <AudioPlayer url={normalizePublicStorageUrl(question.audio_url, "pte-audio")} autoPlay countdown={10} size="compact" />
             </div>
           ) : (
             <div className="mt-8 round border border-dashed border-[var(--border-strong)] bg-[var(--bg-soft)] p-6 text-center text-sm text-[var(--text-soft)]">当前题目暂无音频</div>

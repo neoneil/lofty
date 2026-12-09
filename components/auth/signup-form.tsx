@@ -6,7 +6,6 @@ import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { createClient } from "@/lib/supabase/client";
 import { getSafeNextPath } from "@/lib/auth/safe-next-path";
 import { BRAND_NAME_CN, BRAND_TEACHER_CN } from "@/lib/brand";
 
@@ -35,14 +34,7 @@ function GoogleIcon() {
   );
 }
 
-function setAuthNextCookie(next: string) {
-  document.cookie = `auth_next=${encodeURIComponent(
-    next
-  )}; path=/; max-age=600; SameSite=Lax`;
-}
-
 export default function SignupForm() {
-  const supabase = createClient();
   const searchParams = useSearchParams();
 
   const [email, setEmail] = useState("");
@@ -63,28 +55,27 @@ export default function SignupForm() {
     setLoading(true);
     setMessage("");
 
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: fullName,
-        },
-        emailRedirectTo: `${window.location.origin}/auth/confirm?next=${encodeURIComponent(next)}`,
+    const response = await fetch("/api/auth/signup", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
       },
+      body: JSON.stringify({
+        email,
+        password,
+        fullName,
+        next,
+      }),
     });
+    const json = (await response.json()) as { ok?: boolean; message?: string };
 
-    console.log("SIGNUP DATA:", data);
-    console.log("SIGNUP ERROR:", error);
-
-    if (error) {
-      console.error("SIGNUP FAILED:", error);
-      setMessage(error.message);
+    if (!response.ok || !json.ok) {
+      setMessage(json.message ?? "注册失败，请稍后再试。");
       setLoading(false);
       return;
     }
 
-    setMessage("注册成功，请检查邮箱并完成验证。");
+    setMessage(json.message ?? "注册成功，请检查邮箱并完成验证。");
     setLoading(false);
   }
 
@@ -96,22 +87,7 @@ export default function SignupForm() {
 
     setLoading(true);
     setMessage("");
-    setAuthNextCookie(next);
-
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-        queryParams: {
-          prompt: "select_account",
-        },
-      },
-    });
-
-    if (error) {
-      setMessage(error.message);
-      setLoading(false);
-    }
+    window.location.href = `/api/auth/google?mode=signup&next=${encodeURIComponent(next)}`;
   }
 
   const inputClassName =

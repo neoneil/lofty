@@ -1,14 +1,18 @@
 "use client";
 
-import Link from "next/link";
 import { ChevronDown } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { usePteQuestionNavigation } from "@/lib/question-order-client";
+import { PteQuestionNavigationControls } from "@/components/pte/pte-question-navigation-controls";
 import { useRouter } from "next/navigation";
 import AudioPlayer from "@/components/site/AudioPlayer";
+import DictionaryText from "@/components/dictionary/dictionary-text";
+import { normalizePublicStorageUrl } from "@/lib/storage/public-url";
 import RecordingPanel from "@/components/site/RecordingPanel";
 import Tag from "@/components/ui/tag";
 import { Button } from "@/components/ui-v2/button";
 import { SpeakingKeywordScoreCard, type SpeakingKeywordScoreResult } from "@/components/pte-speaking/keyword-score-card";
+import { sanitizeRichHtml } from "@/lib/html/sanitize";
 import {
   Card,
   CardContent,
@@ -55,9 +59,7 @@ function getAudioUrl(question: SgdQuestion) {
     question.audio_url || question.storage_path || question.source_audio_url;
 
   if (!path) return null;
-  if (path.startsWith("http")) return path;
-
-  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/pte-audio/${path}`;
+  return normalizePublicStorageUrl(path, "pte-audio");
 }
 
 function getDisplayTitle(question: SgdQuestion) {
@@ -70,64 +72,18 @@ function getDisplayTitle(question: SgdQuestion) {
   );
 }
 
-function subscribeQuestionOrder(onStoreChange: () => void) {
-  window.addEventListener("storage", onStoreChange);
-  return () => window.removeEventListener("storage", onStoreChange);
-}
 
-function getQuestionOrderSnapshot() {
-  return sessionStorage.getItem("sgd-question-order") ?? "[]";
-}
-
-function getServerQuestionOrderSnapshot() {
-  return "[]";
-}
-
-function sanitizeRichText(html: string) {
+function normalizeRichText(html: string) {
   const normalizedHtml = /<\/?[a-z][\s\S]*>/i.test(html)
     ? html
     : html.replace(/\n/g, "<br />");
 
-  return normalizedHtml
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/\sstyle="[^"]*"/gi, "")
-    .replace(/\sclass="[^"]*"/gi, "")
-    .replace(/\sfont-family="[^"]*"/gi, "");
+  return sanitizeRichHtml(normalizedHtml);
 }
 
 export default function SgdDetailClient({ question }: Props) {
   const router = useRouter();
-  const questionOrderSnapshot = useSyncExternalStore(
-    subscribeQuestionOrder,
-    getQuestionOrderSnapshot,
-    getServerQuestionOrderSnapshot,
-  );
-  const questionNav = useMemo(() => {
-    let ids: string[] = [];
-
-    try {
-      ids = JSON.parse(questionOrderSnapshot);
-    } catch {
-      ids = [];
-    }
-
-    const currentIndex = ids.findIndex((qId) => qId === question.id);
-
-    if (currentIndex === -1) {
-      return {
-        questionNumber: 0,
-        prevQuestionId: null as string | null,
-        nextQuestionId: null as string | null,
-      };
-    }
-
-    return {
-      questionNumber: currentIndex + 1,
-      prevQuestionId: currentIndex > 0 ? ids[currentIndex - 1] : null,
-      nextQuestionId:
-        currentIndex < ids.length - 1 ? ids[currentIndex + 1] : null,
-    };
-  }, [question.id, questionOrderSnapshot]);
+  const questionNav = usePteQuestionNavigation("sgd", question.id);
 
   const [recordings, setRecordings] = useState<UserRecording[]>([]);
   const [recordingsLoading, setRecordingsLoading] = useState(true);
@@ -139,8 +95,8 @@ export default function SgdDetailClient({ question }: Props) {
   const audioUrl = getAudioUrl(question);
   const originalText = question.original_text?.trim();
   const answerInfo = question.answer_info?.trim();
-  const originalTextHtml = originalText ? sanitizeRichText(originalText) : "";
-  const answerInfoHtml = answerInfo ? sanitizeRichText(answerInfo) : "";
+  const originalTextHtml = originalText ? normalizeRichText(originalText) : "";
+  const answerInfoHtml = answerInfo ? normalizeRichText(answerInfo) : "";
 
   const loadRecordings = useCallback(async ({ showLoading = true }: { showLoading?: boolean } = {}) => {
     if (showLoading) setRecordingsLoading(true);
@@ -174,7 +130,7 @@ export default function SgdDetailClient({ question }: Props) {
 
         {question.question_text ? (
           <div className="text-[18px] leading-9 text-[var(--text)]">
-            {question.question_text}
+            <DictionaryText text={question.question_text} />
           </div>
         ) : null}
 
@@ -337,27 +293,7 @@ export default function SgdDetailClient({ question }: Props) {
         </Card>
       </div>
 
-      <div className="mt-8 flex items-center justify-between">
-        {questionNav.prevQuestionId ? (
-          <Link
-            href={`/pte/speaking/sgd/${questionNav.prevQuestionId}`}
-            className="inline-flex items-center gap-2 rounded border border-[var(--border)] bg-[var(--card)] px-3 py-3 text-sm font-semibold text-[var(--text-soft)] transition hover:border-[var(--theme)]/30 hover:text-[var(--theme)]"
-          >
-            <span>上一题</span>
-          </Link>
-        ) : (
-          <div />
-        )}
-
-        {questionNav.nextQuestionId ? (
-          <Link
-            href={`/pte/speaking/sgd/${questionNav.nextQuestionId}`}
-            className="inline-flex items-center gap-2 rounded bg-[var(--theme)] px-3 py-3 text-sm font-semibold text-white transition hover:opacity-90"
-          >
-            <span>下一题</span>
-          </Link>
-        ) : null}
-      </div>
+      <PteQuestionNavigationControls key={question.id} navigation={questionNav} routeBase="/pte/speaking/sgd" audioProfile={{ kind: "source", questionType: "sgd" }} />
 
       <style jsx global>{`
         .sgd-rich-text p {

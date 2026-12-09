@@ -1,15 +1,18 @@
 "use client";
-import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import { usePteQuestionNavigation } from "@/lib/question-order-client";
 import { useRouter } from "next/navigation";
 import DictionaryText from "@/components/dictionary/dictionary-text"; // dictionary 查词
 import Tag from "@/components/ui/tag";
 import { Textarea } from "@/components/ui-v2/textarea";
+import { PteQuestionNavigationControls } from "@/components/pte/pte-question-navigation-controls";
 type Props = {
   question: {
     id: string;
     question_text: string;
   };
+  aiImageUrl?: string | null;
 };
 
 type Token = {
@@ -25,20 +28,7 @@ type SubmitResult = {
   tokens: Token[];
 };
 
-function subscribeQuestionOrder(onStoreChange: () => void) {
-  window.addEventListener("storage", onStoreChange);
-  return () => window.removeEventListener("storage", onStoreChange);
-}
-
-function getQuestionOrderSnapshot() {
-  return sessionStorage.getItem("wfd-question-order") ?? "[]";
-}
-
-function getServerQuestionOrderSnapshot() {
-  return "[]";
-}
-
-export default function WfdDetailClient({ question }: Props) {
+export default function WfdDetailClient({ question, aiImageUrl }: Props) {
   const startedAtRef = useRef<number | null>(null);
 
   const [answer, setAnswer] = useState("");
@@ -50,41 +40,11 @@ export default function WfdDetailClient({ question }: Props) {
   const [showAnswer, setShowAnswer] = useState(false);
 
   const router = useRouter();
-  const questionOrderSnapshot = useSyncExternalStore(
-    subscribeQuestionOrder,
-    getQuestionOrderSnapshot,
-    getServerQuestionOrderSnapshot,
-  );
-
-  const questionNav = useMemo(() => {
-    let ids: string[] = [];
-
-    try {
-      ids = JSON.parse(questionOrderSnapshot);
-    } catch {
-      ids = [];
-    }
-
-    const currentIndex = ids.findIndex((qId) => qId === question.id);
-
-    if (currentIndex === -1) {
-      return {
-        questionNumber: 0,
-        prevQuestionId: null as string | null,
-        nextQuestionId: null as string | null,
-      };
-    }
-
-    return {
-      questionNumber: currentIndex + 1,
-      prevQuestionId: currentIndex > 0 ? ids[currentIndex - 1] : null,
-      nextQuestionId: currentIndex < ids.length - 1 ? ids[currentIndex + 1] : null,
-    };
-  }, [question.id, questionOrderSnapshot]);
+  const questionNav = usePteQuestionNavigation("wfd", question.id);
 
   useEffect(() => {
     startedAtRef.current = Date.now();
-  }, []);
+  }, [question.id]);
 
   const handleSubmit = async () => {
     setLoading(true);
@@ -153,6 +113,12 @@ export default function WfdDetailClient({ question }: Props) {
         >
           <DictionaryText text={question.question_text} />
         </div>
+
+        {showAnswer && aiImageUrl ? (
+          <figure className="mx-auto mt-5 w-full max-w-[520px] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--bg-soft)] shadow-[var(--shadow-sm)]">
+            <Image src={aiImageUrl} alt="WFD visual memory aid" width={1024} height={1024} className="aspect-square w-full object-cover" />
+          </figure>
+        ) : null}
       </div>
       {/* RESULT */}
       {result ? (
@@ -271,56 +237,12 @@ export default function WfdDetailClient({ question }: Props) {
           {loading ? "提交中..." : "提交答案"}
         </button>
       </div>
-      {/* Navigation */}
-      <div className="mt-8 flex items-center justify-between">
-        {questionNav.prevQuestionId ? (
-          <Link
-            href={`/pte/listening/wfd/${questionNav.prevQuestionId}`}
-            className="inline-flex items-center gap-2 rounded border border-[var(--border)] bg-[var(--card)] px-3 py-3 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--theme)]/30 hover:text-[var(--theme)]"
-          >
-            <div className="h-5 w-5 text-[var(--primary)]">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <path d="M14.7 5.3a1 1 0 0 1 0 1.4L10.41 11H20a1 1 0 1 1 0 2h-9.59l4.3 4.3a1 1 0 0 1-1.42 1.4l-6-6a1 1 0 0 1 0-1.4l6-6a1 1 0 0 1 1.41 0z" />
-              </svg>
-            </div>
-
-            <span>上一题</span>
-          </Link>
-        ) : (
-          <div />
-        )}
-
-        {questionNav.nextQuestionId ? (
-          <Link
-            href={`/pte/listening/wfd/${questionNav.nextQuestionId}`}
-            className="
-        inline-flex items-center gap-2
-        rounded
-        bg-[var(--theme)]
-        px-3 py-3
-        text-sm font-semibold text-white
-        transition
-        hover:opacity-90
-    "
-          >
-            <span>下一题</span>
-
-            <div className="h-5 w-5 text-white">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <path d="M9.3 18.7a1 1 0 0 1 0-1.4L13.59 13H4a1 1 0 1 1 0-2h9.59L9.3 6.7a1 1 0 1 1 1.42-1.4l6 6a1 1 0 0 1 0 1.4l-6 6a1 1 0 0 1-1.41 0z" />
-              </svg>
-            </div>
-          </Link>
-        ) : null}
-      </div>
+      <PteQuestionNavigationControls
+        key={question.id}
+        navigation={questionNav}
+        routeBase="/pte/listening/wfd"
+        audioProfile={{ kind: "voice", questionType: "wfd" }}
+      />
     </div>
   );
 }

@@ -1,16 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import {
   useCallback,
   useEffect,
-  useMemo,
   useState,
-  useSyncExternalStore,
 } from "react";
+import { usePteQuestionNavigation } from "@/lib/question-order-client";
 import { useRouter } from "next/navigation";
 import DictionaryText from "@/components/dictionary/dictionary-text";
 import AudioPlayer from "@/components/site/AudioPlayer";
+import { normalizePublicStorageUrl } from "@/lib/storage/public-url";
+import { PteVoiceAudioPlayer } from "@/components/pte-ai-audio/pte-voice-audio-player";
+import { PteQuestionNavigationControls } from "@/components/pte/pte-question-navigation-controls";
 import RecordingPanel from "@/components/site/RecordingPanel";
 import Tag from "@/components/ui/tag";
 import {
@@ -62,6 +63,7 @@ type RSScoreResult = {
 
 type Props = {
   question: Question;
+  aiAudioReady?: boolean;
 };
 
 function getWordCount(text: string) {
@@ -81,56 +83,13 @@ function formatDateTime(value: string | null) {
 }
 
 function getAudioUrl(path: string) {
-  if (path.startsWith("http")) return path;
-  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/pte-audio/${path}`;
+  return normalizePublicStorageUrl(path, "pte-audio");
 }
 
-function subscribeQuestionOrder(onStoreChange: () => void) {
-  window.addEventListener("storage", onStoreChange);
-  return () => window.removeEventListener("storage", onStoreChange);
-}
 
-function getQuestionOrderSnapshot() {
-  return sessionStorage.getItem("rs-question-order") ?? "[]";
-}
-
-function getServerQuestionOrderSnapshot() {
-  return "[]";
-}
-
-export default function RsDetailClient({ question }: Props) {
+export default function RsDetailClient({ question, aiAudioReady = false }: Props) {
   const router = useRouter();
-  const questionOrderSnapshot = useSyncExternalStore(
-    subscribeQuestionOrder,
-    getQuestionOrderSnapshot,
-    getServerQuestionOrderSnapshot,
-  );
-  const questionNav = useMemo(() => {
-    let ids: string[] = [];
-
-    try {
-      ids = JSON.parse(questionOrderSnapshot);
-    } catch {
-      ids = [];
-    }
-
-    const currentIndex = ids.findIndex((qId) => qId === question.id);
-
-    if (currentIndex === -1) {
-      return {
-        questionNumber: 0,
-        prevQuestionId: null as string | null,
-        nextQuestionId: null as string | null,
-      };
-    }
-
-    return {
-      questionNumber: currentIndex + 1,
-      prevQuestionId: currentIndex > 0 ? ids[currentIndex - 1] : null,
-      nextQuestionId:
-        currentIndex < ids.length - 1 ? ids[currentIndex + 1] : null,
-    };
-  }, [question.id, questionOrderSnapshot]);
+  const questionNav = usePteQuestionNavigation("rs", question.id);
   const [recordings, setRecordings] = useState<UserRecording[]>([]);
   const [recordingsLoading, setRecordingsLoading] = useState(true);
   const [showAnswer, setShowAnswer] = useState(false);
@@ -205,11 +164,14 @@ export default function RsDetailClient({ question }: Props) {
 
       {question.audio_url ? (
         <div className="mx-auto w-full max-w-[50%] max-lg:max-w-[72%] max-sm:max-w-full">
-          <AudioPlayer
-            url={getAudioUrl(question.audio_url)}
+          <PteVoiceAudioPlayer
+            key={question.id}
+            questionType="rs"
+            questionId={question.id}
+            fallbackUrl={getAudioUrl(question.audio_url)}
+            aiAudioReady={aiAudioReady}
             autoPlay
             countdown={3}
-            size="compact"
             onEnded={() => setAudioFinished(true)}
           />
         </div>
@@ -225,7 +187,7 @@ export default function RsDetailClient({ question }: Props) {
             questionId={question.id}
             type="RS"
             preparationDuration={3}
-            maxDuration={40}
+            maxDuration={15}
             autoStart
             uploadUrl="/api/pte/rs/submit"
             uploadFormat="wav"
@@ -400,45 +362,12 @@ export default function RsDetailClient({ question }: Props) {
         </Card>
       </div>
 
-      <div className="mt-8 flex items-center justify-between">
-        {questionNav.prevQuestionId ? (
-          <Link
-            href={`/pte/speaking/rs/${questionNav.prevQuestionId}`}
-            className="inline-flex items-center gap-2 rounded border border-[var(--border)] bg-[var(--card)] px-3 py-3 text-sm font-semibold text-[var(--text-soft)] transition hover:border-[var(--theme)]/30 hover:text-[var(--theme)]"
-          >
-            <div className="h-5 w-5 text-[var(--primary)]">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <path d="M14.7 5.3a1 1 0 0 1 0 1.4L10.41 11H20a1 1 0 1 1 0 2h-9.59l4.3 4.3a1 1 0 0 1-1.42 1.4l-6-6a1 1 0 0 1 0-1.4l6-6a1 1 0 0 1 1.41 0z" />
-              </svg>
-            </div>
-            <span>上一题</span>
-          </Link>
-        ) : (
-          <div />
-        )}
-
-        {questionNav.nextQuestionId ? (
-          <Link
-            href={`/pte/speaking/rs/${questionNav.nextQuestionId}`}
-            className="inline-flex items-center gap-2 rounded bg-[var(--theme)] px-3 py-3 text-sm font-semibold text-white transition hover:opacity-90"
-          >
-            <span>下一题</span>
-            <div className="h-5 w-5 text-white">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <path d="M9.3 18.7a1 1 0 0 1 0-1.4L13.59 13H4a1 1 0 1 1 0-2h9.59L9.3 6.7a1 1 0 1 1 1.42-1.4l6 6a1 1 0 0 1 0 1.4l-6 6a1 1 0 0 1-1.41 0z" />
-              </svg>
-            </div>
-          </Link>
-        ) : null}
-      </div>
+      <PteQuestionNavigationControls
+        key={question.id}
+        navigation={questionNav}
+        routeBase="/pte/speaking/rs"
+        audioProfile={{ kind: "voice", questionType: "rs" }}
+      />
     </div>
   );
 }

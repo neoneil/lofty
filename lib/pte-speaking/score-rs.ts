@@ -2,22 +2,26 @@ import { openai } from "./openai-client";
 import { parseSpeakingResponse } from "./parse-speaking-response";
 import { buildRSScoringPrompt } from "./prompts";
 import type { SpeakingScoreResult } from "./types";
+import type { ObjectiveSpeakingAssessment } from "./speaking-score-calibration";
 
 export async function scoreRS({
   questionText,
   transcript,
+  assessment,
 }: {
   questionText: string;
   transcript: string;
+  assessment: ObjectiveSpeakingAssessment;
 }): Promise<SpeakingScoreResult> {
   const response = await openai.chat.completions.create({
     model: "gpt-4.1",
     messages: [
       {
         role: "user",
-        content: buildRSScoringPrompt({
+        content: await buildRSScoringPrompt({
           questionText,
           transcript,
+          assessment,
         }),
       },
     ],

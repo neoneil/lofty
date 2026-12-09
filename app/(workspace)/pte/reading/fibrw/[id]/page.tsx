@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 
 import { requireUser } from "@/lib/auth/require-user";
+import { PTE_FIBRW_WITH_STATUS_SELECT } from "@/lib/pte/select-fields";
 
 import Tag from "@/components/ui/tag";
 
@@ -40,7 +41,7 @@ export default async function FibrwQuestionDetailPage({
     .from(
       "v_pte_fibrw_with_user_status",
     )
-    .select("*")
+    .select(PTE_FIBRW_WITH_STATUS_SELECT)
     .eq("id", id)
     .single();
 
@@ -100,15 +101,15 @@ export default async function FibrwQuestionDetailPage({
     <>
       <div className="mt-1">
 
-        <section className="space-y-6">
+        <section className="lofty-question-detail space-y-6">
 
           {/* Question */}
 
-          <section className="rounded border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm sm:p-7">
+          <section className="rounded border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm sm:p-7">
 
             {/* Tags */}
 
-            <div className="mb-1 flex items-center justify-between gap-4">
+            <div className="mb-1 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 
               {/* left */}
 
@@ -180,33 +181,13 @@ export default async function FibrwQuestionDetailPage({
                 次
               </span>
 
-              {typeof question.latest_score ===
-              "number" ? (
-                <span>
-                  最近分数：
-                  {
-                    question.latest_score
-                  }
-                </span>
-              ) : null}
-
-              {typeof question.best_score ===
-              "number" ? (
-                <span>
-                  最佳分数：
-                  {
-                    question.best_score
-                  }
-                </span>
-              ) : null}
-
             </div>
 
             {/* Title */}
 
             <div className="mt-8">
 
-              <h1 className="text-xl font-semibold leading-8 text-[var(--text)] sm:text-2xl">
+              <h1 className="break-words text-xl font-semibold leading-8 text-[var(--text)] sm:text-2xl">
                 {
                   question.question_title
                 }
@@ -218,7 +199,7 @@ export default async function FibrwQuestionDetailPage({
 
             <FibrwDetailClient
               question={
-                question
+                { ...question, latest_score: null, best_score: null }
               }
               attempts={
                 attempts ?? []

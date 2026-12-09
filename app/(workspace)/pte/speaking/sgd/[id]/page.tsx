@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { requireUser } from "@/lib/auth/require-user";
+import { PTE_SGD_WITH_STATUS_SELECT } from "@/lib/pte/select-fields";
 import Tag from "@/components/ui/tag";
 import { Button } from "@/components/ui-v2/button";
 import SgdDetailClient from "./sgd-detail-client";
@@ -18,7 +19,7 @@ export default async function SgdQuestionDetailPage({ params }: PageProps) {
   const { data: question, error } = await supabase
     .schema("views")
     .from("v_pte_sgd_with_user_status")
-    .select("*")
+    .select(PTE_SGD_WITH_STATUS_SELECT)
     .eq("id", id)
     .single();
 
@@ -34,7 +35,7 @@ export default async function SgdQuestionDetailPage({ params }: PageProps) {
 
   return (
     <div className="mt-1">
-      <section className="space-y-6">
+      <section className="lofty-question-detail space-y-6">
         <section className="rounded border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm sm:p-7">
           <div className="mb-1 flex items-center justify-between gap-4">
             <Link href="/pte/speaking/sgd">
@@ -46,10 +47,6 @@ export default async function SgdQuestionDetailPage({ params }: PageProps) {
 
             <div className="flex flex-wrap items-center justify-end gap-2">
               <Tag tone="theme">SGD</Tag>
-
-              {question.source_question_id ? (
-                <Tag tone="neutral">{question.source_question_id}</Tag>
-              ) : null}
 
               {question.is_real_exam ? <Tag tone="yellow">考试原题</Tag> : null}
               {question.is_prediction ? <Tag tone="purple">活跃</Tag> : null}

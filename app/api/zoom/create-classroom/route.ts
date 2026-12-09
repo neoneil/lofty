@@ -3,6 +3,97 @@ import { NextRequest } from "next/server";
 import { requireApiRole } from "@/lib/auth/require-api-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+export async function GET() {
+  try {
+    const auth = await requireApiRole(["admin", "teacher", "editor"]);
+    if (!auth.ok) return auth.response;
+    const { user } = auth;
+    const adminSupabase = createAdminClient();
+
+    const [
+      { data: teacherRoom, error: teacherRoomError },
+      { data: students, error: studentsError },
+      { data: classrooms, error: classroomsError },
+    ] = await Promise.all([
+      adminSupabase
+        .schema("zoom")
+        .from("teacher_rooms")
+        .select("id, zoom_meeting_id, zoom_password, zoom_join_url")
+        .eq("teacher_id", user.id)
+        .eq("is_active", true)
+        .maybeSingle(),
+      adminSupabase
+        .from("profiles")
+        .select("id, full_name, email, avatar_url, is_my_student")
+        .eq("role", "user")
+        .order("created_at", { ascending: false })
+        .limit(200),
+      adminSupabase
+        .schema("zoom")
+        .from("classrooms")
+        .select("id, student_id, zoom_meeting_id, zoom_password, zoom_join_url, status, created_at, started_at, ended_at, title")
+        .eq("teacher_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(500),
+    ]);
+
+    if (teacherRoomError) {
+      return Response.json(
+        {
+          ok: false,
+          message: teacherRoomError.message,
+        },
+        {
+          status: 500,
+        },
+      );
+    }
+
+    if (studentsError) {
+      return Response.json(
+        {
+          ok: false,
+          message: studentsError.message,
+        },
+        {
+          status: 500,
+        },
+      );
+    }
+
+    if (classroomsError) {
+      return Response.json(
+        {
+          ok: false,
+          message: classroomsError.message,
+        },
+        {
+          status: 500,
+        },
+      );
+    }
+
+    return Response.json({
+      ok: true,
+      teacherRoom,
+      students: students ?? [],
+      classrooms: classrooms ?? [],
+    });
+  } catch (error) {
+    console.error("GET CLASSROOM ADMIN CONTEXT ERROR", error);
+
+    return Response.json(
+      {
+        ok: false,
+        message: "Failed to load classroom admin context",
+      },
+      {
+        status: 500,
+      },
+    );
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const { studentId } = await request.json();
@@ -75,7 +166,7 @@ export async function POST(request: NextRequest) {
     const { data: teacherRoom, error: teacherRoomError } = await adminSupabase
       .schema("zoom")
       .from("teacher_rooms")
-      .select("id, zoom_meeting_id, zoom_password")
+      .select("id, zoom_meeting_id, zoom_password, zoom_join_url")
       .eq("teacher_id", user.id)
       .eq("is_active", true)
       .maybeSingle();
@@ -98,6 +189,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const now = new Date().toISOString();
+
     const { data: classroom, error: classroomError } = await adminSupabase
       .schema("zoom")
       .from("classrooms")
@@ -107,11 +200,13 @@ export async function POST(request: NextRequest) {
         title: `${teacherProfile.full_name || "Teacher"} / ${studentProfile.full_name || studentProfile.email || "Student"} Classroom`,
         zoom_meeting_id: teacherRoom.zoom_meeting_id,
         zoom_password: teacherRoom.zoom_password,
-        zoom_join_url: null,
+        zoom_join_url: teacherRoom.zoom_join_url,
         zoom_start_url: null,
-        status: "created",
+        status: "started",
+        started_at: now,
+        ended_at: null,
       })
-      .select("id, zoom_meeting_id, zoom_password")
+      .select("id, student_id, zoom_meeting_id, zoom_password, zoom_join_url, status, created_at, started_at, ended_at, title")
       .single();
 
     if (classroomError || !classroom) {
@@ -146,11 +241,24 @@ export async function POST(request: NextRequest) {
       console.error("INSERT NOTIFICATION ERROR", notificationError);
     }
 
+    const { count: classNumber, error: classCountError } = await adminSupabase
+      .schema("zoom")
+      .from("classrooms")
+      .select("id", { count: "exact", head: true })
+      .eq("teacher_id", user.id)
+      .eq("student_id", studentProfile.id);
+
+    if (classCountError) {
+      console.error("COUNT CLASSROOM ERROR", classCountError);
+    }
+
     return Response.json({
       ok: true,
       classroomId: classroom.id,
       meetingId: classroom.zoom_meeting_id,
       password: classroom.zoom_password || "",
+      classroom,
+      classNumber,
     });
   } catch (error) {
     console.error("CREATE CLASSROOM ERROR", error);

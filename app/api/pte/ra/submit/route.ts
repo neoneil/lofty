@@ -1,21 +1,19 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { checkAiUsageLimit, getAiLimitResponse, recordAiUsage } from "@/lib/ai/usage-limit";
+import { reserveAiUsage, getAiLimitResponse, recordAiUsage } from "@/lib/ai/usage-limit";
+import { validateAiAudioDuration } from "@/lib/api/request-limits";
 import { assessAzurePronunciation } from "@/lib/pte-speaking/azure-pronunciation";
 import { scoreRA } from "@/lib/pte-speaking/score-ra";
+import { buildObjectiveScriptedAssessment } from "@/lib/pte-speaking/speaking-score-calibration";
 import { transcribeAudio } from "@/lib/pte-speaking/transcribe-audio";
 import { updateSpeakingRecordingStats } from "@/lib/pte/update-speaking-recording-stats";
+import { getStudentRecordingPlaybackUrl, isStudentRecordingUploadError, uploadStudentRecordingToPrivateR2 } from "@/lib/storage/student-recordings";
+import { getRaPronunciationDrill } from "@/content/pte/ra-pronunciation-drills";
 
 const MODULE_TYPE = "RA";
 const QUESTION_SOURCE = "ra";
 const AI_FEATURE = "pte_ra";
-const AI_MODEL = "gpt-4o-transcribe+gpt-4o-mini";
-
-function getAudioExtension(file: File) {
-  if (file.type.includes("wav")) return "wav";
-  if (file.type.includes("ogg")) return "ogg";
-  return "webm";
-}
+const AI_MODEL = "gpt-4o-transcribe+gpt-4.1+azure-speech";
 
 export async function POST(req: Request) {
   try {
@@ -39,6 +37,7 @@ export async function POST(req: Request) {
     const durationSeconds = Number.isFinite(rawDurationSeconds)
       ? Math.max(1, Math.floor(rawDurationSeconds))
       : 1;
+    const durationLimit = validateAiAudioDuration(durationSeconds, AI_FEATURE);
 
     if (!file || !questionId) {
       return NextResponse.json(
@@ -47,12 +46,24 @@ export async function POST(req: Request) {
       );
     }
 
-    const { data: question, error: questionError } = await supabase
-      .schema("views")
-      .from("v_pte_ra_with_user_status")
-      .select("id, question_text")
-      .eq("id", questionId)
-      .single();
+    if (!durationLimit.ok) {
+      return NextResponse.json(
+        { ok: false, message: durationLimit.message },
+        { status: 400 },
+      );
+    }
+
+    const staticQuestion = getRaPronunciationDrill(questionId);
+    const questionResult = staticQuestion
+      ? { data: { id: staticQuestion.id, question_text: staticQuestion.question_text }, error: null }
+      : await supabase
+          .schema("views")
+          .from("v_pte_ra_with_user_status")
+          .select("id, question_text")
+          .eq("id", questionId)
+          .single();
+    const question = questionResult.data;
+    const questionError = questionResult.error;
 
     if (questionError || !question) {
       return NextResponse.json(
@@ -61,30 +72,14 @@ export async function POST(req: Request) {
       );
     }
 
-    const usageLimit = await checkAiUsageLimit(user.id, AI_FEATURE);
+    const usageLimit = await reserveAiUsage(user.id, AI_FEATURE);
 
     if (!usageLimit.allowed) {
       return NextResponse.json(getAiLimitResponse(usageLimit), { status: 403 });
     }
 
-    const filePath = `students-audio/ra/${user.id}/${Date.now()}.${getAudioExtension(file)}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from("pte-audio")
-      .upload(filePath, file);
-
-    if (uploadError) {
-      return NextResponse.json(
-        { ok: false, message: uploadError.message },
-        { status: 500 },
-      );
-    }
-
-    const { data: publicUrlData } = supabase.storage
-      .from("pte-audio")
-      .getPublicUrl(filePath);
-
-    const audioUrl = publicUrlData.publicUrl;
+    const audioStorageKey = await uploadStudentRecordingToPrivateR2({ file, questionSource: QUESTION_SOURCE, userId: user.id });
+    const audioUrl = getStudentRecordingPlaybackUrl(audioStorageKey);
 
     const { error: recordingInsertError } = await supabase
       .from("student_recordings")
@@ -92,7 +87,7 @@ export async function POST(req: Request) {
         user_id: user.id,
         question_source: QUESTION_SOURCE,
         question_id: questionId,
-        audio_url: audioUrl,
+        audio_url: audioStorageKey,
         duration_seconds: durationSeconds,
       });
 
@@ -118,9 +113,15 @@ export async function POST(req: Request) {
           durationSeconds,
         }),
       ]);
+      const assessment = buildObjectiveScriptedAssessment({
+        referenceText: questionText,
+        transcript,
+        azure: azurePronunciation.summary,
+      });
       aiResult = await scoreRA({
         questionText,
         transcript,
+        assessment,
       });
     } catch (error) {
       await recordAiUsage({
@@ -135,19 +136,14 @@ export async function POST(req: Request) {
     }
 
     await recordAiUsage({ userId: user.id, feature: AI_FEATURE, model: AI_MODEL, status: "success" });
-    const azurePronunciationScore =
-      azurePronunciation.summary.pronunciationScorePte ??
-      aiResult.pronunciationScore;
+    const assessment = buildObjectiveScriptedAssessment({
+      referenceText: questionText,
+      transcript,
+      azure: azurePronunciation.summary,
+    });
     const enhancedResult = {
       ...aiResult,
-      pronunciationScore: azurePronunciationScore,
-      overallScore: Math.round(
-        (
-          aiResult.contentScore +
-          aiResult.fluencyScore +
-          azurePronunciationScore
-        ) / 3,
-      ),
+      ...assessment,
       azure: azurePronunciation.summary,
     };
 
@@ -208,7 +204,7 @@ export async function POST(req: Request) {
         user_id: user.id,
         question_type: MODULE_TYPE,
         question_id: questionId,
-        audio_url: audioUrl,
+        audio_url: audioStorageKey,
         transcript: transcriptText,
         overall_score: score,
         content_score: enhancedResult.contentScore,
@@ -249,85 +245,24 @@ export async function POST(req: Request) {
       );
     }
 
-    if (!isCorrect) {
-      const { data: existingWrong } = await supabase
-        .from("student_wrong_questions")
-        .select("id, wrong_count")
-        .eq("user_id", user.id)
-        .eq("question_source", QUESTION_SOURCE)
-        .eq("question_id", questionId)
-        .maybeSingle();
-
-      if (!existingWrong) {
-        const { error: wrongInsertError } = await supabase
-          .from("student_wrong_questions")
-          .insert({
-            user_id: user.id,
-            exam_type: "PTE",
-            module_type: MODULE_TYPE,
-            question_source: QUESTION_SOURCE,
-            question_id: questionId,
-            first_wrong_at: nowIso,
-            last_wrong_at: nowIso,
-            wrong_count: 1,
-            is_resolved: false,
-          });
-
-        if (wrongInsertError) {
-          console.error("student_wrong_questions insert error:", wrongInsertError);
-          return NextResponse.json(
-            { ok: false, message: "更新错题本失败" },
-            { status: 500 },
-          );
-        }
-      } else {
-        const { error: wrongUpdateError } = await supabase
-          .from("student_wrong_questions")
-          .update({
-            last_wrong_at: nowIso,
-            wrong_count: (existingWrong.wrong_count ?? 0) + 1,
-            is_resolved: false,
-            resolved_at: null,
-          })
-          .eq("id", existingWrong.id);
-
-        if (wrongUpdateError) {
-          console.error("student_wrong_questions update error:", wrongUpdateError);
-          return NextResponse.json(
-            { ok: false, message: "更新错题本失败" },
-            { status: 500 },
-          );
-        }
-      }
-    } else {
-      const { error: wrongResolveError } = await supabase
-        .from("student_wrong_questions")
-        .update({
-          is_resolved: true,
-          resolved_at: nowIso,
-        })
-        .eq("user_id", user.id)
-        .eq("question_source", QUESTION_SOURCE)
-        .eq("question_id", questionId);
-
-      if (wrongResolveError) {
-        console.error("student_wrong_questions resolve error:", wrongResolveError);
-        return NextResponse.json(
-          { ok: false, message: "更新错题本失败" },
-          { status: 500 },
-        );
-      }
-    }
-
     return NextResponse.json({
       ok: true,
       audioUrl,
+      audioStorageKey,
       attemptId: studentAttempt.id,
       isCorrect,
       score,
       aiFeedback: enhancedResult,
     });
   } catch (error) {
+    if (isStudentRecordingUploadError(error)) {
+      console.error("RA submit upload error:", error);
+      return NextResponse.json(
+        { ok: false, message: "音频上传失败，请稍后再试。" },
+        { status: error.status },
+      );
+    }
+
     console.error("RA submit API crash:", error);
     return NextResponse.json(
       { ok: false, message: "server error" },

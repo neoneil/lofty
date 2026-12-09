@@ -2,15 +2,17 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronLeft, ChevronRight, ClipboardPenLine, FileText, Headphones, ListChecks, PanelRightOpen, SendHorizontal, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, ClipboardPenLine, FileText, Headphones, ListChecks, MoreHorizontal, PanelRightOpen, SendHorizontal, X } from "lucide-react";
 
 import { IeltsSubmitDialog } from "@/components/ielts-practice/ielts-submit-dialog";
-import { BrandMark } from "@/components/site/brand-mark";
 import { Badge } from "@/components/ui-v2/badge";
 import { Button } from "@/components/ui-v2/button";
+import { SecureAudioPlayer } from "@/components/ui-v2/secure-audio-player";
 import { BRAND_NAME_CN } from "@/lib/brand";
+import { sanitizeRichHtml } from "@/lib/html/sanitize";
 import { buildIeltsSubmitResult } from "@/lib/ielts/answer-scoring";
 import type { IeltsAnswer, IeltsAsset, IeltsBookPracticeData, IeltsQuestion, IeltsSection } from "@/lib/ielts/practice";
+import { normalizePublicStorageUrl } from "@/lib/storage/public-url";
 import { cn } from "@/lib/utils";
 
 type Answers = Record<string, string>;
@@ -29,6 +31,21 @@ type TranscriptCue = {
   end: number;
   text: string;
 };
+
+const ANSWER_INPUT_MIN_CH = 6;
+const ANSWER_INPUT_MAX_CH = 28;
+
+function getAnswerInputWidthCh(value: string, fallback = "") {
+  const length = Math.max(value.trim().length, fallback.length, 2);
+  return Math.min(Math.max(length + 2, ANSWER_INPUT_MIN_CH), ANSWER_INPUT_MAX_CH);
+}
+
+function getAnswerInputStyle(value: string, fallback = "") {
+  return {
+    width: `${getAnswerInputWidthCh(value, fallback)}ch`,
+    maxWidth: "min(18rem, 100%)",
+  };
+}
 
 export function IeltsListeningExamClient({ data, selectedTestNumber, isAdmin = false }: { data: IeltsBookPracticeData; selectedTestNumber: number; isAdmin?: boolean }) {
   const examRef = useRef<HTMLDivElement | null>(null);
@@ -73,7 +90,8 @@ export function IeltsListeningExamClient({ data, selectedTestNumber, isAdmin = f
 
   useEffect(() => {
     questionPanelRef.current?.scrollTo({ top: 0 });
-    setAudioTime(0);
+    const frame = window.requestAnimationFrame(() => setAudioTime(0));
+    return () => window.cancelAnimationFrame(frame);
   }, [activePart?.section.id]);
 
   useEffect(() => {
@@ -89,7 +107,7 @@ export function IeltsListeningExamClient({ data, selectedTestNumber, isAdmin = f
   }, [submitNotice]);
 
   function setAnswer(questionNumber: string, value: string) {
-    setAnswers((current) => ({ ...current, [questionNumber]: value }));
+    setAnswers((current) => current[questionNumber] === value ? current : { ...current, [questionNumber]: value });
   }
 
   function scrollToPart(partIndex: number) {
@@ -154,10 +172,29 @@ export function IeltsListeningExamClient({ data, selectedTestNumber, isAdmin = f
   return (
     <div ref={examRef} onPointerDownCapture={closeNotesFromOutside} className={cn("min-h-screen bg-[var(--bg)] text-[var(--text)] transition-[padding] duration-300 ease-out", notesOpen && "lg:pr-[28rem]")}>
       <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--card)]/95 shadow-[var(--shadow-sm)] backdrop-blur">
-        <div className="grid min-h-16 gap-3 px-3 py-3 sm:px-5 lg:grid-cols-[minmax(220px,1fr)_auto_minmax(420px,1fr)] lg:items-center">
+        <div className="px-3 py-2 lg:hidden">
+          <div className="flex items-center gap-2">
+            <Link href={`/ielts/listening?book=${data.book.book_number}`} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg-soft)] text-[var(--text-soft)] transition hover:text-[var(--primary)]"><ArrowLeft size={17} /></Link>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-semibold text-[var(--text)]">Cambridge {data.book.book_number} · Test {selectedTestNumber}</div>
+              <div className="truncate text-xs text-[var(--text-soft)]">Part {activePart?.displayNumber ?? 1} · Q{activePart?.numbers[0] ?? ""}-{activePart?.numbers.at(-1) ?? ""}</div>
+            </div>
+            <div className="flex h-9 shrink-0 items-center justify-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-soft)] px-2.5 text-xs text-[var(--success)]"><span>◷</span><span className="font-bold tabular-nums">{formatTimer(elapsedSeconds)}</span></div>
+            <Button type="button" size="sm" onClick={handleSubmit} className="h-9 shrink-0 rounded-full px-3">Submit</Button>
+          </div>
+          <details className="group mt-2">
+            <summary className="flex h-9 cursor-pointer list-none items-center justify-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-soft)] text-xs font-semibold text-[var(--text-soft)]"><MoreHorizontal size={16} />工具</summary>
+            <div className="mt-2 grid grid-cols-3 gap-2 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-2">
+              <span data-notes-toggle><MobileExamTool label="笔记" onClick={() => setNotesOpen(true)}><ClipboardPenLine size={17} /></MobileExamTool></span>
+              <MobileExamTool label="字幕" active={transcriptOpen} onClick={() => setTranscriptOpen((value) => !value)}><FileText size={17} /></MobileExamTool>
+              <MobileExamTool label="Review" onClick={() => setReviewOpen(true)}><ListChecks size={17} /></MobileExamTool>
+            </div>
+          </details>
+        </div>
+
+        <div className="hidden min-h-16 gap-3 px-3 py-3 sm:px-5 lg:grid lg:grid-cols-[minmax(220px,1fr)_auto_minmax(420px,1fr)] lg:items-center">
           <div className="flex items-center gap-3">
             <Link href={`/ielts/listening?book=${data.book.book_number}`} className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg-soft)] text-[var(--text-soft)] transition hover:text-[var(--primary)]"><ArrowLeft size={17} /></Link>
-            <BrandMark size="sm" />
             <div>
               <div className="text-sm font-semibold text-[var(--text)]">{BRAND_NAME_CN} IELTS Listening</div>
               <div className="text-xs text-[var(--text-soft)]">Cambridge {data.book.book_number} · Test {selectedTestNumber}</div>
@@ -180,30 +217,30 @@ export function IeltsListeningExamClient({ data, selectedTestNumber, isAdmin = f
         </div>
       </header>
 
-      <main className="relative flex min-h-[calc(100vh-150px)] flex-col overflow-hidden md:h-[calc(100vh-150px)] md:flex-row">
-        <section ref={questionPanelRef} className={cn("h-[58vh] min-w-0 flex-1 overflow-y-auto bg-[linear-gradient(180deg,var(--bg-soft),var(--bg))] px-4 py-5 transition-[width] duration-300 md:h-auto md:px-7", transcriptOpen ? "md:w-[68%]" : "md:w-full")}>
+      <main className="relative flex min-h-[calc(100vh-150px)] flex-col overflow-hidden lg:h-[calc(100vh-150px)] lg:flex-row">
+        <section ref={questionPanelRef} className={cn("h-[58vh] min-w-0 flex-1 overflow-y-auto bg-[linear-gradient(180deg,var(--bg-soft),var(--bg))] px-4 py-5 transition-[width] duration-300 lg:h-auto lg:px-7", transcriptOpen ? "lg:w-[68%]" : "lg:w-full")}>
           {activePart && <ListeningQuestionPart part={activePart} answers={answers} onAnswerChange={setAnswer} isAdmin={isAdmin} audioRef={audioRef} onAudioTimeChange={setAudioTime} />}
         </section>
 
-        <aside className={cn("border-l border-[var(--border)] bg-[var(--card)] transition-all duration-300 md:h-auto", transcriptOpen ? "h-72 overflow-y-auto p-4 md:w-[32%] md:p-5" : "h-0 overflow-hidden border-l-0 p-0 md:w-0")}>
+        <aside className={cn("border-l border-[var(--border)] bg-[var(--card)] transition-all duration-300 lg:h-auto", transcriptOpen ? "h-72 overflow-y-auto p-4 lg:w-[32%] lg:p-5" : "h-0 overflow-hidden border-l-0 p-0 lg:w-0")}>
           {activePart && data.book && <TranscriptPanel bookNumber={data.book.book_number} testNumber={selectedTestNumber} sectionNumber={activePart.displayNumber} currentTime={audioTime} onCueClick={seekTranscript} />}
         </aside>
 
-        <div className={cn("absolute bottom-5 right-5 z-20 hidden gap-3 transition-opacity duration-700 md:flex", navActive ? "opacity-100" : "opacity-25 hover:opacity-100")}>
+        <div className={cn("absolute bottom-5 right-5 z-20 hidden gap-3 transition-opacity duration-700 lg:flex", navActive ? "opacity-100" : "opacity-25 hover:opacity-100")}>
           <button type="button" onClick={() => scrollQuestionStep(-1)} className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--success)]/45 bg-[var(--card)] text-[var(--success)] shadow-[var(--shadow-md)] transition hover:bg-[var(--success-soft)]"><ChevronLeft size={22} /></button>
           <button type="button" onClick={() => scrollQuestionStep(1)} className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--success)] bg-[var(--card)] text-[var(--success)] shadow-[var(--shadow-md)] transition hover:bg-[var(--success-soft)]"><ChevronRight size={22} /></button>
         </div>
       </main>
 
-      <footer className="sticky bottom-0 z-30 border-t border-[var(--border)] bg-[var(--card)]/95 px-3 py-3 shadow-[var(--shadow-lg)] backdrop-blur">
+      <footer className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 border-t border-[var(--border)] bg-[var(--card)]/95 px-3 py-3 shadow-[var(--shadow-lg)] backdrop-blur md:bottom-0">
         <div className="flex gap-2 overflow-x-auto pb-0.5">
           {parts.map((part, index) => <PartNavigator key={part.section.id} part={part} active={index === activePartIndex} answers={answers} onPartClick={() => scrollToPart(index)} onQuestionClick={scrollToQuestion} />)}
         </div>
       </footer>
 
       <NotesDrawer open={notesOpen} onClose={() => setNotesOpen(false)} />
-      {reviewOpen && <ReviewDialog answers={answers} officialAnswers={officialAnswerByNumber} showOfficialToggle={isAdmin} onClose={() => setReviewOpen(false)} />}
-      {submitDialogMode && <IeltsSubmitDialog moduleType="listening" answers={answers} officialAnswers={officialAnswerByNumber} mode={submitDialogMode} onCancel={() => setSubmitDialogMode(null)} onConfirm={() => setSubmitDialogMode("result")} onClose={() => setSubmitDialogMode(null)} />}
+      {reviewOpen && <ReviewDialog answers={answers} officialAnswers={officialAnswerByNumber} onClose={() => setReviewOpen(false)} />}
+      {submitDialogMode && <IeltsSubmitDialog moduleType="listening" answers={answers} officialAnswers={officialAnswerByNumber} mode={submitDialogMode} showOfficialAnswers={isAdmin} bookNumber={data.book.book_number} testNumber={selectedTestNumber} durationSeconds={elapsedSeconds} onCancel={() => setSubmitDialogMode(null)} onConfirm={() => setSubmitDialogMode("result")} onClose={() => setSubmitDialogMode(null)} />}
       {submitNotice && <div className="fixed right-5 top-24 z-50 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] px-4 py-3 text-sm font-medium text-[var(--text)] shadow-[var(--shadow-lg)]">{submitNotice}</div>}
     </div>
   );
@@ -211,6 +248,10 @@ export function IeltsListeningExamClient({ data, selectedTestNumber, isAdmin = f
 
 function ExamIconButton({ label, onClick, active = false, children }: { label: string; onClick: () => void; active?: boolean; children: React.ReactNode }) {
   return <button type="button" onClick={onClick} title={label} aria-label={label} className={cn("inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] text-[var(--text-soft)] transition hover:bg-[var(--bg-soft)] hover:text-[var(--primary)]", active && "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]")}>{children}</button>;
+}
+
+function MobileExamTool({ label, onClick, active = false, children }: { label: string; onClick: () => void; active?: boolean; children: React.ReactNode }) {
+  return <button type="button" onClick={onClick} className={cn("flex h-14 w-full flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg-soft)] text-[11px] font-semibold text-[var(--text-soft)] transition hover:text-[var(--primary)]", active && "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]")}><span>{children}</span><span>{label}</span></button>;
 }
 
 function ListeningQuestionPart({ part, answers, onAnswerChange, isAdmin, audioRef, onAudioTimeChange }: { part: ListeningPart; answers: Answers; onAnswerChange: (questionNumber: string, value: string) => void; isAdmin: boolean; audioRef: React.RefObject<HTMLAudioElement | null>; onAudioTimeChange: (value: number) => void }) {
@@ -239,9 +280,46 @@ function ListeningQuestionPart({ part, answers, onAnswerChange, isAdmin, audioRe
   );
 }
 
-function ListeningAudioPlayer({ audio, partNumber, audioRef, onTimeChange }: { audio?: IeltsAsset; partNumber: number; audioRef: React.RefObject<HTMLAudioElement | null>; onTimeChange: (value: number) => void }) {
+export function IeltsListeningMockPanel({ data, answers, onAnswerChange, isAdmin = false, onAudioPlayingChange }: { data: IeltsBookPracticeData; answers: Answers; onAnswerChange: (questionNumber: string, value: string) => void; isAdmin?: boolean; onAudioPlayingChange?: (value: boolean) => void }) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const listeningModule = data.modules.find((module) => module.module_type === "listening");
+  const sections = useMemo(() => listeningModule ? data.sections.filter((section) => section.module_id === listeningModule.id).sort((a, b) => a.sort_order - b.sort_order) : [], [data.sections, listeningModule]);
+  const sectionAudios = useMemo(() => selectSectionAudios(data.assets, sections), [data.assets, sections]);
+  const parts = useMemo<ListeningPart[]>(() => sections.map((section, index) => {
+    const questions = data.questions.filter((question) => question.section_id === section.id).sort((a, b) => a.sort_order - b.sort_order);
+    const fallbackStart = index * 10 + 1;
+    const numbers = [...new Set(questions.flatMap(questionNumbers))].sort((a, b) => a - b);
+    return { section, displayNumber: index + 1, questions, numbers: numbers.length > 0 ? numbers : Array.from({ length: 10 }, (_, offset) => fallbackStart + offset), audio: sectionAudios[index] };
+  }), [data.questions, sections, sectionAudios]);
+
+  if (!listeningModule || parts.length === 0) {
+    return <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] p-5 text-sm text-[var(--text-soft)]">这套模考没有听力静态题目。</div>;
+  }
+
+  return (
+    <div className="space-y-6">
+      {parts.map((part) => (
+        <section key={part.section.id} className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-4 shadow-[var(--shadow-sm)] sm:p-5">
+          <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <Badge className="mb-2 w-fit">Listening Part {part.displayNumber}</Badge>
+              {part.section.instruction ? <ReadingRichText html={part.section.instruction} compact /> : null}
+            </div>
+            <ListeningAudioPlayer audio={part.audio} partNumber={part.displayNumber} audioRef={audioRef} onTimeChange={() => undefined} onPlayingChange={onAudioPlayingChange} />
+          </div>
+          <div className="space-y-8">
+            {part.questions.map((question) => <QuestionBlock key={question.id} question={question} answers={answers} onAnswerChange={onAnswerChange} isAdmin={isAdmin} />)}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function ListeningAudioPlayer({ audio, partNumber, audioRef, onTimeChange, onPlayingChange }: { audio?: IeltsAsset; partNumber: number; audioRef: React.RefObject<HTMLAudioElement | null>; onTimeChange: (value: number) => void; onPlayingChange?: (value: boolean) => void }) {
   const [playbackRate, setPlaybackRate] = useState(1);
   const playbackRates = [0.8, 1, 1.2, 1.5];
+  const audioUrl = audio ? getListeningAssetUrl(audio) : "";
 
   function changePlaybackRate(nextRate: number) {
     setPlaybackRate(nextRate);
@@ -258,7 +336,7 @@ function ListeningAudioPlayer({ audio, partNumber, audioRef, onTimeChange }: { a
           ))}
         </div>
       </div>
-      {audio?.public_url ? <audio ref={audioRef} key={audio.public_url} controls controlsList="nodownload" preload="metadata" src={audio.public_url} onLoadedMetadata={(event) => { event.currentTarget.playbackRate = playbackRate; }} onContextMenu={(event) => event.preventDefault()} onTimeUpdate={(event) => onTimeChange(event.currentTarget.currentTime)} className="w-full accent-[var(--primary)]" /> : <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--border)] px-3 py-4 text-sm text-[var(--text-soft)]">这个 Part 暂时没有音频。</div>}
+      {audioUrl ? <SecureAudioPlayer ref={audioRef} key={audioUrl} src={audioUrl} preload="metadata" title={`Part ${partNumber} Audio`} description="IELTS Listening" compact onLoadedMetadata={(event) => { event.currentTarget.playbackRate = playbackRate; }} onTimeUpdate={(event) => onTimeChange(event.currentTarget.currentTime)} onPlay={() => onPlayingChange?.(true)} onPause={() => onPlayingChange?.(false)} onEnded={() => onPlayingChange?.(false)} /> : <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--border)] px-3 py-4 text-sm text-[var(--text-soft)]">这个 Part 暂时没有音频。</div>}
     </div>
   );
 }
@@ -275,19 +353,24 @@ function QuestionBlock({ question, answers, onAnswerChange, suppressInstruction 
   const optionBankIsAnswerKey = isFillInBlankAnswerBank(question, pageContent, sectionDesc);
   const studentOptions = optionBankIsAnswerKey ? [] : visibleOptions;
   const judgementOptions = isJudgementOptions(studentOptions) ? studentOptions.map((option) => stripOptionLabel(optionText(option))) : [];
-  const sourceQuestionsWithOptions = judgementOptions.length > 0 ? sourceQuestions.map((sourceQuestion) => ({ ...sourceQuestion, option: judgementOptions })) : sourceQuestions;
+  const inferredOptions = inferQuestionOptions(question, sectionDesc, pageContent);
+  const optionLetterValues = getOptionLetterValues(studentOptions);
+  const sourceQuestionOptions = judgementOptions.length > 0 ? judgementOptions : inferredOptions.length > 0 ? inferredOptions : optionLetterValues;
+  const sourceQuestionsWithOptions = sourceQuestionOptions.length > 0 ? sourceQuestions.map((sourceQuestion) => ({ ...sourceQuestion, option: sourceQuestionOptions })) : sourceQuestions;
   const shouldRenderOptionBank = hasSourceQuestions && studentOptions.length > 0 && judgementOptions.length === 0;
   const shouldShowOptionsBeforeQuestions = shouldRenderOptionBank && isMatchingOptionBank(question, sectionDesc, pageContent || "");
   const promptText = question.prompt ? stripHtml(question.prompt) : "";
   const shouldShowPrompt = Boolean(promptText && !isQuestionRangeHeading(promptText));
+  const blankSelectOptions = getBlankSelectOptions(pageContent, studentOptions, inferredOptions);
+  const shouldRenderSourceQuestions = hasSourceQuestions && !(pageContentHasBlanks && Object.keys(blankSelectOptions).length > 0);
 
   return (
     <article id={hasSourceQuestions ? `listening-question-group-${numbers[0]}` : `listening-question-${numbers[0]}`} data-listening-question={hasSourceQuestions ? undefined : true} className="scroll-mt-24 border-b border-[var(--border)] pb-7 last:border-b-0">
       {shouldShowPrompt && <p className="mb-3 text-base font-semibold text-[var(--text)]">{promptText}</p>}
       {sectionDesc && <ReadingRichText html={sectionDesc} compact />}
-      {pageContent && <ReadingAnswerHtml html={pageContent} answers={answers} onAnswerChange={onAnswerChange} />}
+      {pageContent && <ReadingAnswerHtml html={pageContent} answers={answers} optionsByNumber={blankSelectOptions} onAnswerChange={onAnswerChange} />}
       {shouldShowOptionsBeforeQuestions && <QuestionOptionBank options={studentOptions} />}
-      {hasSourceQuestions && <SourceQuestionList questions={sourceQuestionsWithOptions} fallbackNumbers={numbers} answers={answers} onAnswerChange={onAnswerChange} hideTextInputs={pageContentHasBlanks} />}
+      {shouldRenderSourceQuestions && <SourceQuestionList questions={sourceQuestionsWithOptions} fallbackNumbers={numbers} answers={answers} onAnswerChange={onAnswerChange} hideTextInputs={pageContentHasBlanks} />}
       {shouldRenderOptionBank && !shouldShowOptionsBeforeQuestions && <QuestionOptionBank options={studentOptions} />}
       {!hasSourceQuestions && studentOptions.length > 0 && <OptionQuestion questionNumber={`${numbers[0]}`} options={studentOptions} value={answers[`${numbers[0]}`] ?? ""} onChange={onAnswerChange} />}
       {isAdmin && <AdminAnswerDetails question={question} />}
@@ -296,15 +379,20 @@ function QuestionBlock({ question, answers, onAnswerChange, suppressInstruction 
 }
 
 function TranscriptPanel({ bookNumber, testNumber, sectionNumber, currentTime, onCueClick }: { bookNumber: number; testNumber: number; sectionNumber: number; currentTime: number; onCueClick: (start: number) => void }) {
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const cueRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [cues, setCues] = useState<TranscriptCue[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "empty" | "error">("loading");
   const activeCue = cues.find((cue) => currentTime >= cue.start && currentTime < cue.end);
+  const activeCueId = activeCue?.id ?? null;
 
   useEffect(() => {
     let cancelled = false;
-    setStatus("loading");
-    setCues([]);
+    const loadingTimer = window.setTimeout(() => {
+      if (cancelled) return;
+      setStatus("loading");
+      setCues([]);
+    }, 0);
 
     fetch(`/api/ielts/listening/transcript?book=${bookNumber}&test=${testNumber}&section=${sectionNumber}`, { cache: "force-cache" })
       .then(async (response) => {
@@ -324,13 +412,27 @@ function TranscriptPanel({ bookNumber, testNumber, sectionNumber, currentTime, o
 
     return () => {
       cancelled = true;
+      window.clearTimeout(loadingTimer);
     };
   }, [bookNumber, testNumber, sectionNumber]);
 
   useEffect(() => {
-    if (!activeCue) return;
-    cueRefs.current[activeCue.id]?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [activeCue?.id]);
+    if (!activeCueId) return;
+    const container = scrollContainerRef.current;
+    const activeNode = cueRefs.current[activeCueId];
+    if (!container || !activeNode) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const activeRect = activeNode.getBoundingClientRect();
+    const activeOffsetTop = activeRect.top - containerRect.top + container.scrollTop;
+    const targetTop = activeOffsetTop - container.clientHeight / 2 + activeNode.offsetHeight / 2;
+    const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight);
+
+    container.scrollTo({
+      top: Math.min(maxScrollTop, Math.max(0, targetTop)),
+      behavior: "smooth",
+    });
+  }, [activeCueId]);
 
   return (
     <div className="flex h-full flex-col rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--bg-soft)]">
@@ -338,14 +440,14 @@ function TranscriptPanel({ bookNumber, testNumber, sectionNumber, currentTime, o
         <div className="text-sm font-semibold text-[var(--text)]">听力原文</div>
         <p className="mt-1 text-xs text-[var(--text-soft)]">Cambridge {bookNumber} · Test {testNumber} · Part {sectionNumber}</p>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
         {status === "loading" && <p className="text-sm text-[var(--text-soft)]">字幕加载中...</p>}
         {status === "empty" && <p className="text-sm text-[var(--text-soft)]">这个 Part 暂时没有字幕内容。</p>}
         {status === "error" && <p className="text-sm text-[var(--text-soft)]">字幕读取失败，请稍后重试。</p>}
         {status === "ready" && (
           <div className="space-y-3">
             {cues.map((cue) => {
-              const active = cue.id === activeCue?.id;
+              const active = cue.id === activeCueId;
               return (
                 <button key={cue.id} ref={(node) => { cueRefs.current[cue.id] = node; }} type="button" onClick={() => onCueClick(cue.start)} className="grid w-full grid-cols-[3.5rem_1fr] gap-3 rounded-[var(--radius-sm)] px-1 py-1 text-left transition hover:text-[var(--primary)]">
                   <span className={cn("pt-0.5 text-xs tabular-nums text-[var(--text-faint)]", active && "font-semibold text-[var(--primary)]")}>{formatCueTime(cue.start)}</span>
@@ -396,7 +498,7 @@ function SourceQuestionList({ questions, fallbackNumbers, answers, onAnswerChang
               <label className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-baseline">
                 <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--success)] text-sm font-bold text-white">{label}</span>
                 {cleanTitle && <span className="text-sm leading-7 text-[var(--text)]">{cleanTitle}</span>}
-                <input value={answers[label] ?? ""} placeholder={label} onChange={(event) => onAnswerChange(label, event.target.value)} className="h-9 min-w-40 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-3 text-center text-sm text-[var(--text)] outline-none transition placeholder:text-center placeholder:text-[var(--text-faint)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary-soft)]" />
+                <input value={answers[label] ?? ""} placeholder={label} onChange={(event) => onAnswerChange(label, event.target.value)} style={getAnswerInputStyle(answers[label] ?? "", label)} className="h-9 min-w-16 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-3 text-center text-sm text-[var(--text)] outline-none transition-[width,border-color,box-shadow] duration-150 placeholder:text-center placeholder:text-[var(--text-faint)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary-soft)]" />
               </label>
             )}
           </div>
@@ -451,13 +553,152 @@ function AdminAnswerDetails({ question }: { question: IeltsQuestion }) {
 
 const ReadingRichText = memo(function ReadingRichText({ html, compact = false }: { html?: string | null; compact?: boolean }) {
   if (!html) return null;
-  return <div className={cn("reading-rich-text max-w-none text-[15px] leading-8 text-[var(--text)] antialiased [&_*]:!border-[var(--border)] [&_*]:!bg-transparent [&_*]:!text-[var(--text)] [&_a]:!text-[var(--primary)] [&_img]:my-4 [&_img]:max-w-full [&_img]:rounded-[var(--radius-md)] [&_li]:my-1.5 [&_p]:my-3 [&_strong]:font-semibold [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:p-2.5 [&_th]:border [&_th]:p-2.5", compact && "text-sm leading-7")} dangerouslySetInnerHTML={{ __html: normalizeQuestionBlanks(html) }} />;
+  return <div className={cn("reading-rich-text max-w-none text-[15px] leading-8 text-[var(--text)] antialiased [&_*]:!border-[var(--border)] [&_*]:!bg-transparent [&_*]:!text-[var(--text)] [&_a]:!text-[var(--primary)] [&_img]:my-4 [&_img]:max-w-full [&_img]:rounded-[var(--radius-md)] [&_li]:my-1.5 [&_p]:my-3 [&_strong]:font-semibold [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:p-2.5 [&_th]:border [&_th]:p-2.5", compact && "text-sm leading-7")} dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(normalizeQuestionBlanks(html)) }} />;
 });
 
-const ReadingAnswerHtml = memo(function ReadingAnswerHtml({ html, answers, onAnswerChange }: { html: string; answers: Answers; onAnswerChange: (questionNumber: string, value: string) => void }) {
-  const [markup] = useState(() => injectAnswerInputs(formatQuestionContent(html), answers));
-  return <div className="reading-rich-text max-w-none text-[15px] leading-8 text-[var(--text)] antialiased [&_*]:!text-[var(--text)] [&_a]:!text-[var(--primary)] [&_figure.table]:!mx-auto [&_figure.table]:!my-5 [&_figure.table]:!w-4/5 [&_figure.table]:!max-w-[80%] [&_img]:my-4 [&_img]:max-w-full [&_img]:rounded-[var(--radius-md)] [&_li]:my-1.5 [&_p]:my-3 [&_strong]:font-semibold [&_table]:!mx-auto [&_table]:!my-5 [&_table]:!w-full [&_table]:!table-fixed [&_table]:!border-collapse [&_table]:!border [&_table]:!border-[var(--border)] [&_td]:!border [&_td]:!border-[var(--border)] [&_td]:!p-3 [&_td]:!align-middle [&_th]:!border [&_th]:!border-[var(--border)] [&_th]:!bg-[var(--bg-soft)] [&_th]:!p-3 [&_th]:!text-left [&_th]:!font-semibold" onInputCapture={(event) => { const target = event.target as HTMLInputElement; const number = target.dataset.questionNumber; if (number) onAnswerChange(number, target.value); }} dangerouslySetInnerHTML={{ __html: markup }} />;
-}, (previous, next) => previous.html === next.html);
+const ReadingAnswerHtml = memo(function ReadingAnswerHtml({ html, answers, optionsByNumber, onAnswerChange }: { html: string; answers: Answers; optionsByNumber: Record<string, string[]>; onAnswerChange: (questionNumber: string, value: string) => void }) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const commitTimersRef = useRef<Record<string, number>>({});
+  const [markup] = useState(() => sanitizeRichHtml(injectAnswerInputs(formatQuestionContent(html), answers, optionsByNumber)));
+  const [openSelect, setOpenSelect] = useState<{ number: string; options: string[]; top: number; left: number; width: number } | null>(null);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const protectAnswerControl = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      const control = target.closest<HTMLElement>("input[data-question-number], button[data-answer-select='true']");
+      if (!control || !container.contains(control)) return;
+      event.stopPropagation();
+      if (control instanceof HTMLInputElement && (event.type === "mousedown" || event.type === "pointerdown" || event.type === "click")) {
+        window.setTimeout(() => control.focus(), 0);
+      }
+    };
+
+    const resizeInput = (input: HTMLInputElement) => {
+      input.style.width = `${getAnswerInputWidthCh(input.value, input.placeholder)}ch`;
+      input.style.maxWidth = "min(18rem, 100%)";
+    };
+
+    container.querySelectorAll<HTMLInputElement>("input[data-question-number]").forEach(resizeInput);
+
+    const scheduleInputAnswer = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLInputElement)) return;
+      const number = target.dataset.questionNumber;
+      if (!number) return;
+      resizeInput(target);
+      if (commitTimersRef.current[number]) window.clearTimeout(commitTimersRef.current[number]);
+      commitTimersRef.current[number] = window.setTimeout(() => {
+        onAnswerChange(number, target.value);
+        delete commitTimersRef.current[number];
+      }, 500);
+    };
+
+    const commitInputAnswer = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLInputElement)) return;
+      const number = target.dataset.questionNumber;
+      if (!number) return;
+      resizeInput(target);
+      if (commitTimersRef.current[number]) {
+        window.clearTimeout(commitTimersRef.current[number]);
+        delete commitTimersRef.current[number];
+      }
+      onAnswerChange(number, target.value);
+    };
+
+    const protectedEvents = ["pointerdown", "mousedown", "mouseup", "click", "touchstart", "touchend", "keyup", "selectionchange"];
+    protectedEvents.forEach((eventName) => container.addEventListener(eventName, protectAnswerControl, true));
+    container.addEventListener("input", scheduleInputAnswer, true);
+    container.addEventListener("change", commitInputAnswer, true);
+    container.addEventListener("blur", commitInputAnswer, true);
+
+    return () => {
+      protectedEvents.forEach((eventName) => container.removeEventListener(eventName, protectAnswerControl, true));
+      container.removeEventListener("input", scheduleInputAnswer, true);
+      container.removeEventListener("change", commitInputAnswer, true);
+      container.removeEventListener("blur", commitInputAnswer, true);
+      Object.values(commitTimersRef.current).forEach((timer) => window.clearTimeout(timer));
+      commitTimersRef.current = {};
+    };
+  }, [onAnswerChange]);
+
+  function keepAnswerControlEventInside(event: React.SyntheticEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement;
+    if (target.closest("input, textarea, select, button, [data-answer-control='true']")) {
+      event.stopPropagation();
+    }
+  }
+
+  function handleSelectButtonClick(event: React.MouseEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement;
+    const button = target.closest<HTMLButtonElement>("[data-answer-select='true']");
+    if (!button) return;
+
+    const number = button.dataset.questionNumber;
+    const options = number ? optionsByNumber[number] ?? [] : [];
+    if (!number || options.length === 0) return;
+
+    const rect = button.getBoundingClientRect();
+    const width = Math.min(Math.max(220, rect.width), window.innerWidth - 24);
+    setOpenSelect((current) => current?.number === number ? null : {
+      number,
+      options,
+      top: rect.bottom + 6,
+      left: Math.min(Math.max(12, rect.left), window.innerWidth - width - 12),
+      width,
+    });
+  }
+
+  function chooseSelectOption(option: string) {
+    if (!openSelect) return;
+    const button = document.querySelector<HTMLButtonElement>(`[data-answer-select='true'][data-question-number='${openSelect.number}']`);
+    if (button) {
+      button.textContent = option;
+      button.dataset.selected = "true";
+    }
+    onAnswerChange(openSelect.number, option);
+    setOpenSelect(null);
+  }
+
+  return (
+    <>
+      <div
+        ref={containerRef}
+        className="reading-rich-text max-w-none overflow-x-auto text-[15px] leading-8 text-[var(--text)] antialiased [&_*]:!text-[var(--text)] [&_a]:!text-[var(--primary)] [&_button[data-answer-select='true']]:!text-[var(--text)] [&_figure.table]:!mx-auto [&_figure.table]:!my-5 [&_figure.table]:!w-full [&_figure.table]:!max-w-full [&_figure.table]:!overflow-x-auto md:[&_figure.table]:!w-4/5 md:[&_figure.table]:!max-w-[80%] [&_img]:my-4 [&_img]:max-w-full [&_img]:rounded-[var(--radius-md)] [&_input[data-question-number]]:!min-w-16 [&_input[data-question-number]]:!pointer-events-auto [&_input[data-question-number]]:!select-text [&_li]:my-1.5 [&_p]:my-3 [&_strong]:font-semibold [&_table]:!mx-auto [&_table]:!my-5 [&_table]:!w-full [&_table]:!min-w-[32rem] [&_table]:!table-fixed [&_table]:!border-collapse [&_table]:!border [&_table]:!border-[var(--border)] [&_td]:!border [&_td]:!border-[var(--border)] [&_td]:!p-3 [&_td]:!align-middle [&_th]:!border [&_th]:!border-[var(--border)] [&_th]:!bg-[var(--bg-soft)] [&_th]:!p-3 [&_th]:!text-left [&_th]:!font-semibold md:[&_table]:!min-w-0"
+        onPointerDown={keepAnswerControlEventInside}
+        onMouseDown={keepAnswerControlEventInside}
+        onTouchStart={keepAnswerControlEventInside}
+        onMouseUp={keepAnswerControlEventInside}
+        onKeyUp={keepAnswerControlEventInside}
+        onClick={(event) => {
+          keepAnswerControlEventInside(event);
+          handleSelectButtonClick(event);
+        }}
+        dangerouslySetInnerHTML={{ __html: markup }}
+      />
+      {openSelect && (
+        <div className="fixed z-50 max-h-72 overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] p-1 shadow-[var(--shadow-lg)]" style={{ top: openSelect.top, left: openSelect.left, width: openSelect.width }}>
+          {openSelect.options.map((option) => (
+            <button key={option} type="button" onClick={() => chooseSelectOption(option)} className="block w-full rounded-[var(--radius-sm)] px-3 py-2 text-left text-sm leading-6 text-[var(--text)] transition hover:bg-[var(--bg-soft)] hover:text-[var(--primary)]">
+              {option}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}, (previous, next) => previous.html === next.html && optionMapSignature(previous.optionsByNumber) === optionMapSignature(next.optionsByNumber));
+
+function optionMapSignature(optionsByNumber: Record<string, string[]>) {
+  return Object.keys(optionsByNumber)
+    .sort((a, b) => Number(a) - Number(b))
+    .map((number) => `${number}:${(optionsByNumber[number] ?? []).join("\u0001")}`)
+    .join("\u0002");
+}
 
 function PartNavigator({ part, active, answers, onPartClick, onQuestionClick }: { part: ListeningPart; active: boolean; answers: Answers; onPartClick: () => void; onQuestionClick: (questionNumber: number) => void }) {
   const answered = part.numbers.filter((number) => answers[`${number}`]).length;
@@ -476,7 +717,7 @@ function PartNavigator({ part, active, answers, onPartClick, onQuestionClick }: 
 
 function NotesDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <aside data-notes-drawer className={cn("fixed bottom-0 right-0 top-0 z-50 flex w-[min(28rem,88vw)] flex-col border-l border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-lg)] transition-transform duration-300 ease-out sm:top-0", open ? "translate-x-0" : "pointer-events-none translate-x-full")}>
+    <aside data-notes-drawer className={cn("fixed bottom-0 right-0 top-0 z-[70] flex w-[min(28rem,92vw)] flex-col border-l border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-lg)] transition-transform duration-300 ease-out sm:w-[min(28rem,88vw)]", open ? "translate-x-0" : "pointer-events-none translate-x-full")}>
       <div className="flex items-center justify-between border-b border-[var(--border)] p-4">
         <div>
           <div className="flex items-center gap-2 text-base font-semibold text-[var(--text)]"><PanelRightOpen size={18} className="text-[var(--primary)]" />记笔记</div>
@@ -489,8 +730,17 @@ function NotesDrawer({ open, onClose }: { open: boolean; onClose: () => void }) 
   );
 }
 
-function ReviewDialog({ answers, officialAnswers, showOfficialToggle, onClose }: { answers: Answers; officialAnswers: Record<string, string>; showOfficialToggle: boolean; onClose: () => void }) {
+function ReviewDialog({ answers, officialAnswers, onClose }: { answers: Answers; officialAnswers: Record<string, string>; onClose: () => void }) {
   const [showOfficialAnswers, setShowOfficialAnswers] = useState(false);
+  const [tooltip, setTooltip] = useState<{ value: string; top: number; left: number } | null>(null);
+
+  function showTooltip(value: string, rect: DOMRect) {
+    setTooltip({
+      value,
+      top: Math.min(window.innerHeight - 96, rect.bottom + 8),
+      left: Math.min(window.innerWidth - 272, Math.max(12, rect.left)),
+    });
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
@@ -501,21 +751,26 @@ function ReviewDialog({ answers, officialAnswers, showOfficialToggle, onClose }:
             <p className="mt-2 text-sm text-[var(--text-soft)]">这个窗口只用于检查作答情况，不能在这里修改答案。</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {showOfficialToggle && <Button type="button" size="sm" variant={showOfficialAnswers ? "primary" : "secondary"} onClick={() => setShowOfficialAnswers((value) => !value)} className="rounded-full">显示答案</Button>}
+            <Button type="button" size="sm" variant={showOfficialAnswers ? "primary" : "secondary"} onClick={() => setShowOfficialAnswers((value) => !value)} className="rounded-full">显示答案</Button>
             <button type="button" onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-soft)] transition hover:bg-[var(--bg-soft)] hover:text-[var(--primary)]"><X size={20} /></button>
           </div>
         </div>
         <div className="grid grid-cols-2 border border-[var(--border)] sm:grid-cols-4">
-          {Array.from({ length: 40 }, (_, index) => index + 1).map((number) => (
-            <div key={number} className="min-h-16 overflow-hidden border-b border-r border-[var(--border)] px-3 py-2 text-sm text-[var(--text-soft)]">
-              <div className="font-semibold text-[var(--primary)]">Q{number}</div>
-              <div className="mt-1 flex items-start gap-1.5 text-xs leading-5">
-                <span className={cn("line-clamp-2 min-w-0 flex-1 break-words", answers[`${number}`] ? "text-[var(--text)]" : "font-semibold text-red-500")}>{answers[`${number}`] || "未作答"}</span>
-                {showOfficialAnswers && <><span className="text-[var(--text-faint)]">|</span><span className="line-clamp-2 min-w-0 flex-1 break-words text-[var(--text)]">{officialAnswers[`${number}`] || "暂无答案"}</span></>}
+          {Array.from({ length: 40 }, (_, index) => index + 1).map((number) => {
+            const studentAnswer = answers[`${number}`] || "未作答";
+            const officialAnswer = officialAnswers[`${number}`] || "暂无答案";
+            return (
+              <div key={number} className="min-h-16 overflow-hidden border-b border-r border-[var(--border)] px-3 py-2 text-sm text-[var(--text-soft)]">
+                <div className="font-semibold text-[var(--primary)]">Q{number}</div>
+                <div className="mt-1 flex items-start gap-1.5 text-xs leading-5">
+                  <ReviewAnswerText value={studentAnswer} className={answers[`${number}`] ? "text-[var(--text)]" : "font-semibold text-red-500"} onShowTooltip={showTooltip} onHideTooltip={() => setTooltip(null)} />
+                  {showOfficialAnswers && <><span className="text-[var(--text-faint)]">|</span><ReviewAnswerText value={officialAnswer} className="text-[var(--text)]" onShowTooltip={showTooltip} onHideTooltip={() => setTooltip(null)} /></>}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
+        {tooltip && <ReviewTooltip value={tooltip.value} top={tooltip.top} left={tooltip.left} />}
         <div className="mt-6 flex justify-center">
           <Button type="button" onClick={onClose} className="min-w-44 rounded-full">Close</Button>
         </div>
@@ -524,11 +779,38 @@ function ReviewDialog({ answers, officialAnswers, showOfficialToggle, onClose }:
   );
 }
 
+function ReviewAnswerText({ value, className, onShowTooltip, onHideTooltip }: { value: string; className?: string; onShowTooltip: (value: string, rect: DOMRect) => void; onHideTooltip: () => void }) {
+  return (
+    <span
+      className="min-w-0 flex-1"
+      onMouseEnter={(event) => onShowTooltip(value, event.currentTarget.getBoundingClientRect())}
+      onMouseLeave={onHideTooltip}
+      onFocus={(event) => onShowTooltip(value, event.currentTarget.getBoundingClientRect())}
+      onBlur={onHideTooltip}
+      tabIndex={0}
+    >
+      <span className={cn("line-clamp-2 break-words", className)}>{value}</span>
+    </span>
+  );
+}
+
+function ReviewTooltip({ value, top, left }: { value: string; top: number; left: number }) {
+  return (
+    <div className="pointer-events-none fixed z-[70] max-w-64 whitespace-normal rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs leading-5 text-[var(--text)] shadow-[var(--shadow-lg)]" style={{ top, left }}>
+      {value}
+    </div>
+  );
+}
+
 function selectSectionAudios(assets: IeltsAsset[], sections: IeltsSection[]) {
-  const audioAssets = dedupeAssets(assets.filter((asset) => asset.asset_type === "audio" && asset.public_url));
+  const audioAssets = dedupeAssets(assets.filter((asset) => asset.asset_type === "audio" && getListeningAssetUrl(asset)));
   if (audioAssets.length <= 4) return audioAssets;
   const fullAudio = audioAssets.find((asset) => assetMatchesRawSectionAudio(asset, sections)) ?? [...audioAssets].sort((a, b) => metadataBytes(b) - metadataBytes(a))[0];
   return audioAssets.filter((asset) => asset.id !== fullAudio.id).slice(0, 4);
+}
+
+function getListeningAssetUrl(asset: IeltsAsset) {
+  return normalizePublicStorageUrl(asset.public_url || asset.storage_path, asset.bucket || "ielts");
 }
 
 function assetMatchesRawSectionAudio(asset: IeltsAsset, sections: IeltsSection[]) {
@@ -599,10 +881,15 @@ function formatCueTime(seconds: number) {
   return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
 }
 
-function injectAnswerInputs(html: string, answers: Answers) {
+function injectAnswerInputs(html: string, answers: Answers, optionsByNumber: Record<string, string[]> = {}) {
   return normalizeQuestionBlanks(html).replace(/_____(\d{1,3})______/g, (_, number: string) => {
     const value = escapeHtmlAttribute(answers[number] ?? "");
-    return `<span class="mx-1 inline-flex items-baseline align-baseline"><input data-question-number="${number}" value="${value}" placeholder="${number}" class="h-8 min-w-32 align-baseline rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-3 text-center text-sm leading-8 text-[var(--text)] outline-none placeholder:text-center placeholder:text-[var(--text-faint)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary-soft)]" /></span>`;
+    const options = optionsByNumber[number] ?? [];
+    if (options.length > 0) {
+      const label = value || number;
+      return `<span data-answer-control="true" class="relative z-10 mx-1 inline-flex items-baseline align-baseline"><button type="button" data-answer-control="true" data-answer-select="true" data-question-number="${number}" data-selected="${value ? "true" : "false"}" class="relative z-10 min-h-8 min-w-24 align-baseline rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-3 text-center text-sm leading-7 outline-none transition hover:border-[var(--primary)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary-soft)]">${escapeHtml(label)}</button></span>`;
+    }
+    return `<span data-answer-control="true" class="relative z-10 mx-1 inline-flex items-baseline align-baseline"><input data-answer-control="true" data-question-number="${number}" value="${value}" placeholder="${number}" autocomplete="off" style="width:${getAnswerInputWidthCh(answers[number] ?? "", number)}ch;max-width:min(18rem, 100%);" class="relative z-10 h-8 min-w-16 align-baseline rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-3 text-center text-sm leading-8 text-[var(--text)] outline-none transition-[width,border-color,box-shadow] duration-150 placeholder:text-center placeholder:text-[var(--text-faint)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary-soft)]" /></span>`;
   });
 }
 
@@ -670,7 +957,8 @@ function renderPlainTextTable(lines: string[], title?: string | null) {
     const normalizedRow = rowIndex === 0 && row.length === maxCols - 1 ? ["", ...row] : row;
     return Array.from({ length: maxCols }, (_, cellIndex) => normalizedRow[cellIndex] ?? "");
   });
-  const tableStyle = "width:80% !important;min-width:80% !important;max-width:80% !important;border-collapse:collapse;table-layout:fixed;margin:1.25rem auto;color:var(--text);";
+  const minimumWidth = maxCols >= 3 ? "34rem" : "26rem";
+  const tableStyle = `width:100% !important;min-width:${minimumWidth} !important;max-width:none !important;border-collapse:collapse;table-layout:fixed;margin:1.25rem auto;color:var(--text);`;
   const titleStyle = "border:1px solid var(--border);padding:0.9rem;text-align:center;font-size:1.35rem;font-weight:800;background:var(--card);color:var(--text);";
   const thStyle = "border:1px solid var(--border);padding:0.75rem;vertical-align:top;text-align:left;font-weight:700;background:var(--bg-soft);color:var(--text);line-height:1.65;";
   const tdStyle = "border:1px solid var(--border);padding:0.75rem;vertical-align:middle;color:var(--text);line-height:1.75;";
@@ -798,6 +1086,48 @@ function optionText(option: Record<string, unknown>) {
   return stringValue(option, "title") || stringValue(option, "content") || stringValue(option, "value") || stringValue(option, "label") || stringValue(option, "text") || stringValue(option, "name");
 }
 
+function getBlankSelectOptions(pageContent: string, options: Record<string, unknown>[], inferredOptions: string[]) {
+  const blankNumbers = questionBlankNumbers(pageContent);
+  const selectOptions = options.length > 0 ? options.map((option) => stripHtml(optionText(option))).filter(Boolean) : inferredOptions;
+  if (blankNumbers.length === 0 || selectOptions.length === 0) return {};
+  return Object.fromEntries(blankNumbers.map((number) => [`${number}`, selectOptions]));
+}
+
+function inferQuestionOptions(question: IeltsQuestion, sectionDesc: string, pageContent: string) {
+  const text = stripHtml(`${question.prompt ?? ""} ${question.instruction ?? ""} ${sectionDesc} ${pageContent}`);
+  const upperText = text.toUpperCase();
+  if (upperText.includes("TRUE") && upperText.includes("FALSE") && upperText.includes("NOT GIVEN")) return ["TRUE", "FALSE", "NOT GIVEN"];
+  if (upperText.includes("YES") && upperText.includes("NO") && upperText.includes("NOT GIVEN")) return ["YES", "NO", "NOT GIVEN"];
+  return inferLetterOptions(text);
+}
+
+function inferLetterOptions(text: string) {
+  const rangeMatch = text.match(/\b([A-Z])\s*[–-]\s*([A-Zl])\b/);
+  if (rangeMatch) {
+    const start = rangeMatch[1].toUpperCase();
+    const rawEnd = rangeMatch[2];
+    const end = rawEnd === "l" ? "I" : rawEnd.toUpperCase();
+    const options = letterRange(start, end);
+    if (options.length >= 2 && options.length <= 12) return options;
+  }
+
+  const commaMatch = text.match(/\b([A-Z](?:\s*,\s*[A-Z])+(?:\s*,?\s*or\s*[A-Z])?)\b/i);
+  if (!commaMatch) return [];
+  const options = commaMatch[1].split(/\s*,\s*|\s+or\s+/i).map((value) => value.trim().toUpperCase()).filter((value) => /^[A-Z]$/.test(value));
+  return [...new Set(options)];
+}
+
+function letterRange(start: string, end: string) {
+  const startCode = start.charCodeAt(0);
+  const endCode = end.charCodeAt(0);
+  if (startCode > endCode) return [];
+  return Array.from({ length: endCode - startCode + 1 }, (_, index) => String.fromCharCode(startCode + index));
+}
+
+function questionBlankNumbers(value: string) {
+  return [...normalizeQuestionBlanks(value).matchAll(/_____(\d{1,3})______/g)].map((match) => Number(match[1])).filter(Number.isFinite);
+}
+
 function questionInstructionKey(question: IeltsQuestion) {
   const instruction = stringValue(question.content, "section_desc") || question.instruction || "";
   const normalized = stripHtml(instruction).toLowerCase();
@@ -834,12 +1164,18 @@ function stripOptionLabel(value: string) {
 
 function isMatchingOptionBank(question: IeltsQuestion, sectionDesc: string, pageContent: string) {
   const text = `${question.question_type} ${question.prompt ?? ""} ${question.instruction ?? ""} ${sectionDesc} ${pageContent}`.toLowerCase();
-  return text.includes("list of people") || text.includes("list of headings") || text.includes("list of researchers") || text.includes("match each") || text.includes("matching");
+  return text.includes("list of people") || text.includes("list of headings") || text.includes("list of researchers") || text.includes("answers from the box") || text.includes("from the box") || text.includes("move it into the gap") || text.includes("match each") || text.includes("matching");
+}
+
+function getOptionLetterValues(options: Record<string, unknown>[]) {
+  return options.map((option) => stripHtml(optionText(option)).match(/^([A-Z])\s*[.)]?\s+/)?.[1] ?? "").filter(Boolean);
 }
 
 function isFillInBlankAnswerBank(question: IeltsQuestion, pageContent: string, sectionDesc: string) {
   const text = `${question.question_type} ${question.prompt ?? ""} ${question.instruction ?? ""} ${sectionDesc} ${pageContent}`.toLowerCase();
-  if (hasQuestionBlanks(pageContent)) return true;
+  if (hasQuestionBlanks(pageContent)) {
+    return text.includes("one word") || text.includes("two words") || text.includes("three words") || text.includes("word and/or a number") || text.includes("no more than");
+  }
   if (question.question_type === "11") return true;
   return text.includes("complete the") && !text.includes("choose");
 }

@@ -1,25 +1,20 @@
-import { Suspense } from "react";
-import SignupForm from "@/components/auth/signup-form";
+import { redirect } from "next/navigation";
 
-function SignUpFallback() {
-  return (
-    <div className="min-h-screen bg-transparent px-4 py-8">
-      <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-6xl items-center justify-center">
-        <div className="w-full max-w-105 rounded border border-(--border) bg-(--card-soft-bg) p-8 shadow-[0_10px_30px_rgba(0,0,0,0.06)] sm:p-10">
-          <p className="text-sm text-(--muted)">加载中...</p>
-        </div>
-      </div>
-    </div>
-  );
+type Props = {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+};
+
+function firstValue(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
 }
 
-export default function SignUpPage() {
-  return (
-    <main className="mx-auto max-w-4xl px-6 py-12 bg-transparent">
-      {/* <h1 className="mb-6 text-3xl font-bold">Sign up</h1> */}
-      <Suspense fallback={<SignUpFallback />}>
-        <SignupForm />
-      </Suspense>
-    </main>
-  );
+export default async function SignUpPage({ searchParams }: Props) {
+  const params = await searchParams;
+  const next = firstValue(params?.next);
+  const error = firstValue(params?.error);
+  const query = new URLSearchParams();
+  if (next) query.set("next", next);
+  if (error) query.set("error", error);
+
+  redirect(`/sign-up-v2${query.size ? `?${query.toString()}` : ""}`);
 }

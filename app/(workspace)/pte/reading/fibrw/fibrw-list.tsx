@@ -1,18 +1,17 @@
 "use client";
 
-import Link from "next/link";
+import { getPtePracticeListLayoutClass, PtePracticeViewToggle, type PtePracticeViewMode } from "@/components/pte/pte-practice-view-toggle";
+import { PteEnglishTitle } from "@/components/pte/pte-english-title";
 
-import {
-  useMemo,
-  useState,
-} from "react";
+import { PendingNavigationLink as Link } from "@/components/navigation/pending-navigation-link";
+
+import { useState } from "react";
 
 import {
   AlertTriangle,
   CheckCircle2,
   CircleDashed,
   FileText,
-  Fingerprint,
   Sparkles,
   ChartNoAxesColumn,
   ChevronDown,
@@ -76,8 +75,6 @@ type Question = {
   is_wrong_question: boolean;
 };
 
-const PAGE_SIZE = 10;
-
 function getBlankCount(
   blanks: Question["blanks_json"],
 ) {
@@ -86,30 +83,19 @@ function getBlankCount(
 
 }
 
-function buildPreview(
-  text: string,
-  blanks: Question["blanks_json"],
-) {
-
-  let result = text;
-
-  blanks.forEach((blank) => {
-
-    result = result.replace(
-      `[[blank_${blank.blank_index}]]`,
-      `[ ${blank.options[0]} ▼ ]`,
-    );
-
-  });
-
-  return result;
-
-}
-
 export default function FibrwList({
   initialQuestions,
+  pagination,
+  onPageChange,
 }: {
   initialQuestions: Question[];
+  pagination: {
+    currentPage: number;
+    pageSize: number;
+    totalCount: number;
+    totalPages: number;
+  };
+  onPageChange: (page: number) => void;
 }) {
 
   const questionIds =
@@ -117,54 +103,13 @@ export default function FibrwList({
       (q) => q.id,
     );
 
-  const [currentPage, setCurrentPage] =
-    useState(1);
-
-  const totalPages =
-    Math.max(
-      1,
-      Math.ceil(
-        initialQuestions.length /
-          PAGE_SIZE,
-      ),
-    );
+  const [viewMode, setViewMode] = useState<PtePracticeViewMode>("grid");
 
   const safeCurrentPage =
     Math.min(
-      currentPage,
-      totalPages,
+      pagination.currentPage,
+      pagination.totalPages,
     );
-
-  const paginatedQuestions =
-    useMemo(() => {
-
-      const startIndex =
-        (safeCurrentPage - 1) *
-        PAGE_SIZE;
-
-      return initialQuestions.slice(
-        startIndex,
-        startIndex +
-          PAGE_SIZE,
-      );
-
-    }, [
-      safeCurrentPage,
-      initialQuestions,
-    ]);
-
-  const goToPage = (
-    page: number,
-  ) => {
-
-    setCurrentPage(page);
-
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
-
-  };
 
   return (
     <section className="mx-auto block w-full max-w-7xl px-4 sm:px-6 lg:max-w-[84%] lg:px-0">
@@ -193,7 +138,7 @@ export default function FibrwList({
                 当前题目数量：
                 <span className="ml-1 font-semibold text-[var(--primary)]">
                   {
-                    initialQuestions.length
+                    pagination.totalCount
                   }
                 </span>
               </div>
@@ -202,9 +147,12 @@ export default function FibrwList({
 
           </div>
 
-          <Tag tone="theme">
+          <div className="flex items-center gap-2">
+            <PtePracticeViewToggle value={viewMode} onChange={setViewMode} />
+            <Tag tone="theme">
             FIB-RW
           </Tag>
+          </div>
 
         </div>
 
@@ -212,9 +160,9 @@ export default function FibrwList({
 
       {/* List */}
 
-      <div className="mx-auto w-[97.5%] space-y-1">
+      <div className={getPtePracticeListLayoutClass(viewMode)}>
 
-        {paginatedQuestions.map(
+        {initialQuestions.map(
           (
             item,
             index,
@@ -224,12 +172,6 @@ export default function FibrwList({
               getBlankCount(
                 item.blanks_json,
               );
-
-            const preview =
-              buildPreview(
-                item.question_body_text,
-                item.blanks_json,
-              ).slice(0, 320);
 
             return (
               <Link
@@ -246,30 +188,30 @@ export default function FibrwList({
                 className="block"
               >
 
-                <article className="group rounded-[var(--radius-md)] bg-[var(--card)] shadow-[var(--shadow-sm)] transition-all duration-300 hover:-translate-y-[1px] hover:shadow-[var(--shadow-md)]">
+                <article data-pte-view={viewMode} className="pte-practice-card group rounded-[var(--radius-md)] bg-[var(--card)] shadow-[var(--shadow-sm)] transition-all duration-300 hover:-translate-y-[1px] hover:shadow-[var(--shadow-md)]">
 
                   <div className="relative">
 
                     <div className="absolute inset-0 bg-gradient-to-r from-[var(--primary)]/[0.025] via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
 
-                    <div className="relative flex items-start justify-center gap-5 px-5 py-4 sm:px-6">
+                    <div className="pte-practice-card-body relative flex items-start justify-center gap-5 px-5 py-4 sm:px-6">
 
                       {/* Left */}
 
-                      <div className="w-full max-w-3xl">
+                      <div className="pte-practice-card-content w-full max-w-3xl">
 
                         {/* Tags */}
 
-                        <div className="mb-2.5 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                        <div className="pte-practice-meta mb-2.5 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
 
                           {/* Left */}
 
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="pte-practice-badge-cloud flex flex-wrap items-center gap-2">
 
                             <Badge className="gap-1.5 px-2.5 py-1">
                               {(safeCurrentPage -
                                 1) *
-                                PAGE_SIZE +
+                                pagination.pageSize +
                                 index +
                                 1}
                             </Badge>
@@ -293,26 +235,6 @@ export default function FibrwList({
                               Blanks
                             </Badge>
 
-                            {item.source_platform ? (
-                              <Badge
-                                variant="secondary"
-                                className="gap-1.5 px-2.5 py-1"
-                              >
-                                <Fingerprint size={12} />
-                                {
-                                  item.source_platform
-                                }
-                              </Badge>
-                            ) : null}
-
-                            <Badge
-                              variant="warning"
-                              className="gap-1.5 px-2.5 py-1"
-                            >
-                              <Sparkles size={12} />
-                              Real Exam
-                            </Badge>
-
                             {item.is_prediction ? (
                               <Badge className="gap-1.5 bg-[var(--primary-soft)] px-2.5 py-1 text-[var(--primary)]">
                                 <Sparkles size={12} />
@@ -334,7 +256,7 @@ export default function FibrwList({
 
                           {/* Right */}
 
-                          <div className="mr-2 flex flex-wrap items-center gap-2">
+                          <div className="pte-practice-status-row mr-2 flex flex-wrap items-center gap-2">
 
                             {item.is_practiced ? (
                               <Badge
@@ -360,17 +282,13 @@ export default function FibrwList({
 
                         {/* Title */}
 
-                        <p className="mb-3 text-[16px] font-semibold leading-7 tracking-[0.01em] text-[var(--text)] transition-colors duration-300 sm:text-[18px] sm:leading-8">
-                          {
-                            item.question_title
-                          }
-                        </p>
+                        <PteEnglishTitle title={item.question_title} className="pte-practice-title mb-3 text-[16px] font-semibold leading-7 tracking-[0.01em] text-[var(--text)] transition-colors duration-300 sm:text-[18px] sm:leading-8" />
 
                         {/* Preview */}
 
                         {/* <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg-soft)] p-4">
 
-                          <div className="line-clamp-4 text-[14px] leading-8 text-[var(--text-soft)]">
+                          <div className="pte-practice-title line-clamp-4 text-[14px] leading-8 text-[var(--text-soft)]">
 
                             {preview}
 
@@ -382,7 +300,7 @@ export default function FibrwList({
 
                       {/* Progress */}
 
-                      <div className="hidden w-[95px] flex-shrink-0 items-center justify-center md:flex">
+                      <div className="pte-practice-progress hidden w-[95px] flex-shrink-0 items-center justify-center md:flex">
 
                         <MasteryProgress
                           correct={
@@ -415,10 +333,10 @@ export default function FibrwList({
           safeCurrentPage
         }
         totalPages={
-          totalPages
+          pagination.totalPages
         }
         onPageChange={
-          goToPage
+          onPageChange
         }
       />
 

@@ -259,7 +259,7 @@ export function QuestionInfoCard({
 
     return (
 
-        <section className="bg-transparent">
+        <section className="lofty-question-overview">
 
             <Card className="overflow-hidden rounded-[var(--radius-lg)] border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-sm)]">
 

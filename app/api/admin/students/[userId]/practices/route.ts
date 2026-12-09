@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireApiAdmin } from "@/lib/auth/require-api-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPteAnalyticsForUser } from "@/lib/analytics/pte-analytics";
+import { profileExamTypeToDisplay } from "@/lib/profile/exam-type";
 
 const SPEAKING_AI_TYPES = new Set(["RA", "DI", "RL", "SGD"]);
 
@@ -49,6 +50,63 @@ type SpeakingAttempt = {
   created_at: string | null;
 };
 
+type IeltsSpeakingAttempt = {
+  id: string;
+  question_id: string;
+  part: "part1" | "part2" | "part3";
+  question_context: {
+    topicTitle?: string;
+    questionText?: string;
+    part2Question?: string;
+    category?: string | null;
+  } | null;
+  audio_url: string | null;
+  transcript: string | null;
+  overall_band: number | null;
+  fluency_score: number | null;
+  lexical_score: number | null;
+  grammar_score: number | null;
+  pronunciation_score: number | null;
+  feedback_json: {
+    summary_cn?: string;
+    better_answer?: string;
+    better_answer_en?: string;
+    better_answer_cn?: string;
+  } | null;
+  created_at: string | null;
+};
+
+type IeltsWritingAttempt = {
+  id: string;
+  task_type: string | null;
+  prompt_question: string;
+  essay_text: string;
+  target_band: number | null;
+  overall_band: number | null;
+  word_count: number | null;
+  feedback_json: {
+    overall_feedback?: {
+      summary_cn?: string;
+      summary?: string;
+      priority_actions?: string[];
+      improvement_priority?: string[];
+    };
+    band8_model_essay?: {
+      band8_essay?: string;
+    };
+  } | null;
+  created_at: string | null;
+};
+
+type AttemptTimeSummary = {
+  id: string;
+  created_at: string | null;
+};
+
+function isMissingTableError(error: unknown) {
+  return typeof error === "object" && error !== null && "code" in error && ["42P01", "PGRST205"].includes(String((error as { code?: unknown }).code));
+}
+
 function getFeedback(feedbackJson: StudentAttempt["ai_feedback"]) {
   return feedbackJson?.feedback ?? feedbackJson?.raw?.feedback ?? "";
 }
@@ -75,6 +133,9 @@ export async function GET(
   const [
     { data: allAttempts, error: attemptsError },
     { data: studyPlan, error: studyPlanError },
+    { data: profile, error: profileError },
+    { data: ieltsSpeakingAttemptSummaries, error: ieltsSpeakingError },
+    ieltsWritingSummaryResult,
     analytics,
   ] = await Promise.all([
     supabase
@@ -83,17 +144,42 @@ export async function GET(
       .eq("user_id", userId),
     supabase
       .from("study_plans")
-      .select("exam_type, overall_target, overall_current, listening_target, listening_current, reading_target, reading_current, writing_target, writing_current, speaking_target, speaking_current, exam_deadline, study_goal, daily_study_hours, additional_notes")
+      .select("overall_target, overall_current, listening_target, listening_current, reading_target, reading_current, writing_target, writing_current, speaking_target, speaking_current, exam_deadline, study_goal, daily_study_hours, additional_notes")
       .eq("user_id", userId)
       .maybeSingle(),
+    supabase
+      .from("profiles")
+      .select("exam_type")
+      .eq("id", userId)
+      .maybeSingle(),
+    supabase
+      .schema("ielts")
+      .from("speaking_attempts")
+      .select("id, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false }),
+    supabase
+      .schema("ielts")
+      .from("writing_attempts")
+      .select("id, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false }),
     getPteAnalyticsForUser(supabase, userId),
   ]);
 
-  if (attemptsError || studyPlanError) {
+  const ieltsWritingError = ieltsWritingSummaryResult.error;
+
+  if (
+    attemptsError ||
+    studyPlanError ||
+    profileError ||
+    ieltsSpeakingError ||
+    (ieltsWritingError && !isMissingTableError(ieltsWritingError))
+  ) {
     return NextResponse.json(
       {
         ok: false,
-        message: attemptsError?.message ?? studyPlanError?.message,
+        message: attemptsError?.message ?? studyPlanError?.message ?? profileError?.message ?? ieltsSpeakingError?.message ?? ieltsWritingError?.message,
       },
       { status: 500 },
     );
@@ -136,21 +222,152 @@ export async function GET(
     summaryMap.set(source, existing);
   }
 
+  for (const attempt of (ieltsSpeakingAttemptSummaries ?? []) as AttemptTimeSummary[]) {
+    const source = "ielts_speaking_ai";
+    const existing = summaryMap.get(source) ?? {
+      questionSource: source,
+      attempts: 0,
+      correctCount: 0,
+      wrongCount: 0,
+      latestSubmittedAt: null,
+    };
+
+    existing.attempts += 1;
+    if (attempt.created_at && (!existing.latestSubmittedAt || attempt.created_at > existing.latestSubmittedAt)) {
+      existing.latestSubmittedAt = attempt.created_at;
+    }
+    summaryMap.set(source, existing);
+  }
+
+  for (const attempt of (ieltsWritingSummaryResult.data ?? []) as AttemptTimeSummary[]) {
+    const source = "ielts_writing_ai";
+    const existing = summaryMap.get(source) ?? {
+      questionSource: source,
+      attempts: 0,
+      correctCount: 0,
+      wrongCount: 0,
+      latestSubmittedAt: null,
+    };
+
+    existing.attempts += 1;
+    if (attempt.created_at && (!existing.latestSubmittedAt || attempt.created_at > existing.latestSubmittedAt)) {
+      existing.latestSubmittedAt = attempt.created_at;
+    }
+    summaryMap.set(source, existing);
+  }
+
   const summaries = Array.from(summaryMap.values()).sort(
     (a, b) => b.attempts - a.attempts,
   );
+  const profileExamType = profileExamTypeToDisplay(profile?.exam_type);
+  const mergedStudyPlan = studyPlan ? { ...studyPlan, exam_type: profileExamType } : null;
 
   if (!type) {
     return NextResponse.json({
       ok: true,
       summaries,
-      studyPlan,
+      studyPlan: mergedStudyPlan,
       analytics,
       practices: [],
     });
   }
 
   const upperType = type.toUpperCase();
+
+  if (type === "ielts_speaking_ai") {
+    const { data: ieltsSpeakingAttempts, error: ieltsSpeakingDetailError } = await supabase
+      .schema("ielts")
+      .from("speaking_attempts")
+      .select("id, question_id, part, question_context, audio_url, transcript, overall_band, fluency_score, lexical_score, grammar_score, pronunciation_score, feedback_json, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(80);
+
+    if (ieltsSpeakingDetailError) {
+      return NextResponse.json(
+        { ok: false, message: ieltsSpeakingDetailError.message },
+        { status: 500 },
+      );
+    }
+
+    const practices = ((ieltsSpeakingAttempts ?? []) as IeltsSpeakingAttempt[]).map((attempt) => {
+      const context = attempt.question_context ?? {};
+      const questionText = context.questionText ?? context.part2Question ?? context.topicTitle ?? attempt.question_id;
+      const betterAnswer = attempt.feedback_json?.better_answer_en ?? attempt.feedback_json?.better_answer ?? attempt.feedback_json?.better_answer_cn ?? null;
+
+      return {
+        id: attempt.id,
+        sourceKind: "ielts_speaking_attempts",
+        questionSource: type,
+        questionId: attempt.question_id,
+        questionPrompt: questionText,
+        submittedAt: attempt.created_at,
+        audioUrl: attempt.audio_url,
+        score: attempt.overall_band,
+        contentScore: attempt.lexical_score,
+        fluencyScore: attempt.fluency_score,
+        pronunciationScore: attempt.pronunciation_score,
+        accuracyScore: attempt.grammar_score,
+        transcript: attempt.transcript,
+        userAnswer: questionText,
+        correctAnswer: betterAnswer,
+        feedback: attempt.feedback_json?.summary_cn ?? "",
+        suggestions: [],
+      };
+    });
+
+    return NextResponse.json({
+      ok: true,
+      summaries,
+      studyPlan: mergedStudyPlan,
+      analytics,
+      practices,
+      ieltsWritingHistoryReady: !ieltsWritingError,
+    });
+  }
+
+  if (type === "ielts_writing_ai") {
+    const ieltsWritingDetailResult = await supabase
+      .schema("ielts")
+      .from("writing_attempts")
+      .select("id, task_type, prompt_question, essay_text, target_band, overall_band, word_count, feedback_json, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(80);
+
+    if (ieltsWritingDetailResult.error && !isMissingTableError(ieltsWritingDetailResult.error)) {
+      return NextResponse.json(
+        { ok: false, message: ieltsWritingDetailResult.error.message },
+        { status: 500 },
+      );
+    }
+
+    const practices = ((ieltsWritingDetailResult.data ?? []) as IeltsWritingAttempt[]).map((attempt) => ({
+      id: attempt.id,
+      sourceKind: "ielts_writing_attempts",
+      questionSource: type,
+      questionId: attempt.id,
+      questionPrompt: attempt.prompt_question,
+      submittedAt: attempt.created_at,
+      durationSeconds: null,
+      score: attempt.overall_band,
+      accuracy: null,
+      isCorrect: null,
+      userAnswer: `${attempt.prompt_question}\n\n${attempt.essay_text}`,
+      correctAnswer: attempt.feedback_json?.band8_model_essay?.band8_essay ?? null,
+      feedback: attempt.feedback_json?.overall_feedback?.summary_cn ?? attempt.feedback_json?.overall_feedback?.summary ?? "",
+      suggestions: attempt.feedback_json?.overall_feedback?.priority_actions ?? attempt.feedback_json?.overall_feedback?.improvement_priority ?? [],
+    }));
+
+    return NextResponse.json({
+      ok: true,
+      summaries,
+      studyPlan: mergedStudyPlan,
+      analytics,
+      practices,
+      ieltsWritingHistoryReady: !ieltsWritingError,
+    });
+  }
 
   if (SPEAKING_AI_TYPES.has(upperType)) {
     const { data: speakingAttempts, error: speakingError } = await supabase
@@ -192,7 +409,7 @@ export async function GET(
     return NextResponse.json({
       ok: true,
       summaries,
-      studyPlan,
+      studyPlan: mergedStudyPlan,
       analytics,
       practices,
     });
@@ -208,7 +425,7 @@ export async function GET(
 
   if (error) {
     return NextResponse.json(
-      { ok: false, message: error.message },
+      { ok: false, message: "练习记录加载失败。" },
       { status: 500 },
     );
   }
@@ -232,7 +449,7 @@ export async function GET(
   return NextResponse.json({
     ok: true,
     summaries,
-    studyPlan,
+    studyPlan: mergedStudyPlan,
     analytics,
     practices,
   });

@@ -1,4 +1,7 @@
 import { NextRequest } from "next/server";
+import { readFile } from "fs/promises";
+import { join } from "path";
+import fontkit from "@pdf-lib/fontkit";
 import {
   PDFDocument,
   StandardFonts,
@@ -6,18 +9,19 @@ import {
   degrees,
   PDFFont,
 } from "pdf-lib";
-import { requireUser } from "@/lib/auth/require-user";
+import { requireApiRole } from "@/lib/auth/require-api-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const PAGE_WIDTH = 595.28;
+const PAGE_WIDTH = 1190.56;
 const PAGE_HEIGHT = 841.89;
-const MARGIN_X = 50;
-const MARGIN_TOP = 60;
-const MARGIN_BOTTOM = 50;
+const MARGIN_X = 42;
+const MARGIN_TOP = 48;
+const MARGIN_BOTTOM = 42;
+const COLUMN_GUTTER = 36;
 
-const BODY_SIZE = 11;
+const BODY_SIZE = 12.5;
 const SMALL_SIZE = 9;
-const TITLE_SIZE = 20;
+const TITLE_SIZE = 17;
 const LINE_GAP = 4;
 
 type ExportPayload = {
@@ -30,6 +34,9 @@ type ExportConfig = {
   title: string;
   schema: string;
   table: string;
+  select: string;
+  filters?: { column: string; value: string | number | boolean }[];
+  compact?: boolean;
   sortColumns?: { column: string; ascending?: boolean }[];
   formatter: (item: ExportRow, index: number) => string[];
 };
@@ -39,12 +46,12 @@ const EXPORT_CONFIG: Record<string, ExportConfig> = {
     title: "PTE WFD",
     schema: "pte",
     table: "wfd",
+    select: "id, question_text, created_at",
+    filters: [{ column: "is_prediction", value: true }],
+    compact: true,
     sortColumns: [{ column: "created_at", ascending: false }],
     formatter: (item, index) => [
       `${index + 1}. ${item.question_text || ""}`,
-      "",
-      "------------------------------------------------------------",
-      "",
     ],
   },
 
@@ -52,6 +59,7 @@ const EXPORT_CONFIG: Record<string, ExportConfig> = {
     title: "PTE RA",
     schema: "pte",
     table: "ra",
+    select: "id, question_text, created_at",
     sortColumns: [{ column: "created_at", ascending: false }],
     formatter: (item, index) => [
       `${index + 1}. ${item.question_text || ""}`,
@@ -65,12 +73,12 @@ const EXPORT_CONFIG: Record<string, ExportConfig> = {
     title: "PTE RS",
     schema: "pte",
     table: "rs",
+    select: "id, question_text, created_at",
+    filters: [{ column: "is_prediction", value: true }],
+    compact: true,
     sortColumns: [{ column: "created_at", ascending: false }],
     formatter: (item, index) => [
       `${index + 1}. ${item.question_text || ""}`,
-      "",
-      "------------------------------------------------------------",
-      "",
     ],
   },
 
@@ -78,6 +86,7 @@ const EXPORT_CONFIG: Record<string, ExportConfig> = {
     title: "PTE DI",
     schema: "pte",
     table: "di",
+    select: "id, question_text, created_at",
     sortColumns: [{ column: "created_at", ascending: false }],
     formatter: (item, index) => [
       `${index + 1}. ${item.question_text || item.prompt_text || ""}`,
@@ -91,6 +100,7 @@ const EXPORT_CONFIG: Record<string, ExportConfig> = {
     title: "PTE RL",
     schema: "pte",
     table: "rl",
+    select: "id, question_text, created_at",
     sortColumns: [{ column: "created_at", ascending: false }],
     formatter: (item, index) => [
       `${index + 1}. ${item.question_text || item.prompt_text || ""}`,
@@ -104,6 +114,7 @@ const EXPORT_CONFIG: Record<string, ExportConfig> = {
     title: "PTE ASQ",
     schema: "pte",
     table: "asq",
+    select: "id, question_text, answer_text, created_at",
     sortColumns: [{ column: "created_at", ascending: false }],
     formatter: (item, index) => [
       `${index + 1}. ${item.question_text || ""}`,
@@ -118,6 +129,7 @@ const EXPORT_CONFIG: Record<string, ExportConfig> = {
     title: "PTE SST",
     schema: "pte",
     table: "sst",
+    select: "id, question_text, transcript_text, created_at",
     sortColumns: [{ column: "created_at", ascending: false }],
     formatter: (item, index) => [
       `${index + 1}. ${item.question_text || item.prompt_text || item.title || ""}`,
@@ -134,6 +146,7 @@ const EXPORT_CONFIG: Record<string, ExportConfig> = {
     title: "PTE FIB-RW",
     schema: "pte",
     table: "fib_rw",
+    select: "id, question_text, created_at",
     sortColumns: [{ column: "created_at", ascending: false }],
     formatter: (item, index) => [
       `${index + 1}. ${item.question_text || ""}`,
@@ -147,6 +160,7 @@ const EXPORT_CONFIG: Record<string, ExportConfig> = {
     title: "PTE FIB-R",
     schema: "pte",
     table: "fib_r",
+    select: "id, question_text, created_at",
     sortColumns: [{ column: "created_at", ascending: false }],
     formatter: (item, index) => [
       `${index + 1}. ${item.question_text || ""}`,
@@ -160,6 +174,7 @@ const EXPORT_CONFIG: Record<string, ExportConfig> = {
     title: "PTE RO",
     schema: "pte",
     table: "ro",
+    select: "id, question_text, created_at",
     sortColumns: [{ column: "created_at", ascending: false }],
     formatter: (item, index) => [
       `${index + 1}. ${item.question_text || ""}`,
@@ -173,6 +188,7 @@ const EXPORT_CONFIG: Record<string, ExportConfig> = {
     title: "PTE HIW",
     schema: "pte",
     table: "hiw",
+    select: "id, question_text, created_at",
     sortColumns: [{ column: "created_at", ascending: false }],
     formatter: (item, index) => [
       `${index + 1}. ${item.question_text || ""}`,
@@ -186,6 +202,7 @@ const EXPORT_CONFIG: Record<string, ExportConfig> = {
     title: "PTE SMW",
     schema: "pte",
     table: "smw",
+    select: "id, question_text, created_at",
     sortColumns: [{ column: "created_at", ascending: false }],
     formatter: (item, index) => [
       `${index + 1}. ${item.question_text || ""}`,
@@ -248,22 +265,49 @@ function wrapText(
 function addWatermarkAndFooter(
   pdfDoc: PDFDocument,
   font: PDFFont,
-  boldFont: PDFFont
+  boldFont: PDFFont,
+  watermarkFont: PDFFont
 ) {
   const pages = pdfDoc.getPages();
   const totalPages = pages.length;
 
   pages.forEach((page, index) => {
     const { width, height } = page.getSize();
+    const groups = [width * 0.27, width * 0.73];
+    const chineseText = "小马哥教育";
+    const englishText = "lofty education";
 
-    page.drawText("LOFTY EDUCATION", {
-      x: width / 2 - 200,
-      y: height / 2 - 170,
-      size: 58,
-      font: boldFont,
-      color: rgb(0.85, 0.85, 0.85),
-      rotate: degrees(45),
-      opacity: 0.18,
+    groups.forEach((centerX) => {
+      const chineseSize = 78;
+      const englishSize = 34;
+      const chineseWidth = watermarkFont.widthOfTextAtSize(chineseText, chineseSize);
+      const englishWidth = font.widthOfTextAtSize(englishText, englishSize);
+      const baseX = centerX - chineseWidth / 2;
+      const baseY = height / 2 - 120;
+      const rotation = degrees(45);
+      const watermarkColor = rgb(0.58, 0.64, 0.64);
+
+      for (const offset of [0, 0.7, 1.4]) {
+        page.drawText(chineseText, {
+          x: baseX + offset,
+          y: baseY,
+          size: chineseSize,
+          font: watermarkFont,
+          color: watermarkColor,
+          rotate: rotation,
+          opacity: 0.075,
+        });
+      }
+
+      page.drawText(englishText, {
+        x: centerX - englishWidth / 2 + 120,
+        y: baseY - 28,
+        size: englishSize,
+        font: boldFont,
+        color: watermarkColor,
+        rotate: rotation,
+        opacity: 0.095,
+      });
     });
 
     page.drawText("Generated by Chi", {
@@ -287,6 +331,10 @@ function addWatermarkAndFooter(
   });
 }
 
+function isSeparatorLine(line: string) {
+  return /^[-\s]{10,}$/.test(line);
+}
+
 function toPdfResponseBuffer(bytes: Uint8Array) {
   return bytes.buffer.slice(
     bytes.byteOffset,
@@ -296,7 +344,8 @@ function toPdfResponseBuffer(bytes: Uint8Array) {
 
 export async function POST(req: NextRequest) {
   try {
-    await requireUser("/downloads");
+    const auth = await requireApiRole(["admin", "teacher", "editor"]);
+    if (!auth.ok) return auth.response;
 
     const payload = (await req.json()) as ExportPayload;
     const config = EXPORT_CONFIG[payload.exportKey];
@@ -307,7 +356,13 @@ export async function POST(req: NextRequest) {
 
     const supabase = createAdminClient();
 
-    let query = supabase.schema(config.schema).from(config.table).select("*");
+    let query = supabase.schema(config.schema).from(config.table).select(config.select);
+
+    if (config.filters?.length) {
+      for (const filter of config.filters) {
+        query = query.eq(filter.column, filter.value);
+      }
+    }
 
     if (config.sortColumns?.length) {
       for (const item of config.sortColumns) {
@@ -333,33 +388,89 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const items = data ?? [];
+    const items = (data ?? []) as unknown as ExportRow[];
 
     const pdfDoc = await PDFDocument.create();
+    pdfDoc.registerFontkit(fontkit);
+
+    const watermarkFontBytes = await readFile(
+      join(process.cwd(), "public", "fonts", "NotoSansCJKsc-Regular.otf")
+    );
     const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
     const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const watermarkFont = await pdfDoc.embedFont(watermarkFontBytes);
 
     let page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
-    let y = PAGE_HEIGHT - MARGIN_TOP;
+    let columnIndex = 0;
+    let columnTop = PAGE_HEIGHT - MARGIN_TOP;
+    let y = columnTop;
 
-    const contentWidth = PAGE_WIDTH - MARGIN_X * 2;
+    const contentWidth = (PAGE_WIDTH - MARGIN_X * 2 - COLUMN_GUTTER) / 2;
+    const getColumnX = () =>
+      MARGIN_X + columnIndex * (contentWidth + COLUMN_GUTTER);
+
+    const moveToNextColumn = () => {
+      if (columnIndex === 0) {
+        columnIndex = 1;
+        y = columnTop;
+        return;
+      }
+
+      page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+      columnIndex = 0;
+      columnTop = PAGE_HEIGHT - MARGIN_TOP;
+      y = columnTop;
+    };
 
     const ensureSpace = (neededHeight: number) => {
       if (y - neededHeight < MARGIN_BOTTOM) {
-        page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
-        y = PAGE_HEIGHT - MARGIN_TOP;
+        moveToNextColumn();
       }
     };
 
     const drawLine = (text: string, size = BODY_SIZE, bold = false) => {
       const usedFont = bold ? boldFont : font;
+      const numberedMatch = text.match(/^(\d+\.\s+)(.+)$/);
+
+      if (numberedMatch) {
+        const [, prefix, body] = numberedMatch;
+        const prefixWidth = usedFont.widthOfTextAtSize(prefix, size);
+        const bodyLines = wrapText(body, contentWidth - prefixWidth, usedFont, size);
+
+        bodyLines.forEach((line, index) => {
+          ensureSpace(size + LINE_GAP);
+
+          if (index === 0) {
+            page.drawText(prefix, {
+              x: getColumnX(),
+              y,
+              size,
+              font: usedFont,
+              color: rgb(0, 0, 0),
+            });
+          }
+
+          page.drawText(line || " ", {
+            x: getColumnX() + prefixWidth,
+            y,
+            size,
+            font: usedFont,
+            color: rgb(0, 0, 0),
+          });
+
+          y -= size + LINE_GAP;
+        });
+
+        return;
+      }
+
       const lines = wrapText(text, contentWidth, usedFont, size);
 
       for (const line of lines) {
         ensureSpace(size + LINE_GAP);
 
         page.drawText(line || " ", {
-          x: MARGIN_X,
+          x: getColumnX(),
           y,
           size,
           font: usedFont,
@@ -372,15 +483,19 @@ export async function POST(req: NextRequest) {
 
     drawLine(safePdfText(config.title), TITLE_SIZE, true);
     drawLine(`Total questions: ${items.length}`, SMALL_SIZE, false);
-    y -= 15;
+    y -= 8;
+    columnTop = y;
 
     items.forEach((item, index) => {
-      const lines = config.formatter(item, index);
+      const lines = config
+        .formatter(item, index)
+        .filter((line) => !isSeparatorLine(line))
+        .filter((line) => !config.compact || line.trim().length > 0);
       lines.forEach((line) => drawLine(safePdfText(line)));
-      y -= 8;
+      y -= config.compact ? 6 : 6;
     });
 
-    addWatermarkAndFooter(pdfDoc, font, boldFont);
+    addWatermarkAndFooter(pdfDoc, font, boldFont, watermarkFont);
 
     const pdfBytes = await pdfDoc.save();
     const pdfBuffer = toPdfResponseBuffer(pdfBytes);

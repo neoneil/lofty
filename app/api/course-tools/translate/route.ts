@@ -1,7 +1,8 @@
 import OpenAI from "openai";
 import { NextResponse } from "next/server";
 
-import { checkAiUsageLimit, getAiLimitResponse, recordAiUsage } from "@/lib/ai/usage-limit";
+import { reserveAiUsage, getAiLimitResponse, recordAiUsage } from "@/lib/ai/usage-limit";
+import { renderAiPrompt } from "@/lib/ai-prompts/server";
 import { createClient } from "@/lib/supabase/server";
 
 const AI_FEATURE = "course_translation";
@@ -19,10 +20,9 @@ type TranslationRequest = {
   direction?: TranslationDirection;
 };
 
-function getSystemPrompt(direction: TranslationDirection) {
+async function getSystemPrompt(direction: TranslationDirection) {
   const target = direction === "en-to-zh" ? "Simplified Chinese" : "natural, professional English";
-
-  return `You are a precise education translator. Translate the user's text into ${target}. Preserve paragraphs, punctuation, lists, and meaning. Return only the translation without commentary, labels, or quotation marks.`;
+  return renderAiPrompt("course.translation.system", { target });
 }
 
 export async function POST(request: Request) {
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, message: `翻译内容不能超过 ${MAX_TEXT_LENGTH} 个字符。` }, { status: 400 });
   }
 
-  const usageLimit = await checkAiUsageLimit(user.id, AI_FEATURE);
+  const usageLimit = await reserveAiUsage(user.id, AI_FEATURE);
 
   if (!usageLimit.allowed) {
     return NextResponse.json(getAiLimitResponse(usageLimit), { status: 403 });
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
       model: AI_MODEL,
       temperature: 0.1,
       messages: [
-        { role: "system", content: getSystemPrompt(direction) },
+        { role: "system", content: await getSystemPrompt(direction) },
         { role: "user", content: text },
       ],
     });

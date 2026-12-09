@@ -33,98 +33,125 @@ async function updateAiLimit(_prevState: AiLimitActionState, formData: FormData)
   await requireAdmin("/admin/ai-usage");
 
   const userId = String(formData.get("user_id") ?? "");
-  const dailyLimit = Number(formData.get("daily_limit"));
-  const monthlyLimit = Number(formData.get("monthly_limit"));
-  const accessMode = String(formData.get("access_mode") ?? "limited");
-  const unlimitedUntilValue = String(formData.get("unlimited_until") ?? "").trim();
+  const addDays = Number(formData.get("add_days"));
+  const clearAccess = String(formData.get("clear_access") ?? "") === "true";
 
-  if (!userId || !Number.isFinite(dailyLimit) || !Number.isFinite(monthlyLimit)) {
+  if (!userId) {
     return {
       status: "error",
-      message: "保存失败：请检查用户和额度数字。",
+      message: "保存失败：缺少用户信息。",
     };
   }
-
-  if (!(["limited", "permanent", "temporary"] as const).includes(accessMode as "limited" | "permanent" | "temporary")) {
-    return { status: "error", message: "保存失败：请选择有效的额度模式。" };
-  }
-
-  const temporaryExpiry = accessMode === "temporary" ? new Date(unlimitedUntilValue) : null;
-  if (accessMode === "temporary" && (!temporaryExpiry || Number.isNaN(temporaryExpiry.getTime()) || temporaryExpiry.getTime() <= Date.now())) {
-    return { status: "error", message: "保存失败：临时无限的到期时间必须晚于当前时间。" };
-  }
-
-  const isUnlimited = accessMode !== "limited";
-  const unlimitedUntil = accessMode === "temporary" ? temporaryExpiry!.toISOString() : null;
 
   const supabase = createAdminClient();
+  const now = new Date();
 
-  const { error } = await supabase
-    .from("ai_user_limits")
-    .update({
-      daily_limit: Math.max(0, Math.floor(dailyLimit)),
-      monthly_limit: Math.max(0, Math.floor(monthlyLimit)),
-      is_unlimited: isUnlimited,
-      unlimited_until: unlimitedUntil,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("user_id", userId);
+  if (Number.isFinite(addDays) && [30, 90, 180].includes(addDays)) {
+    const { data: currentLimits, error: currentLimitError } = await supabase
+      .from("ai_user_product_limits")
+      .select("unlimited_until")
+      .eq("user_id", userId)
+      .order("unlimited_until", { ascending: false, nullsFirst: false });
 
-  if (error) {
+    if (currentLimitError) {
+      return {
+        status: "error",
+        message: `追加失败：${currentLimitError.message}`,
+      };
+    }
+
+    const currentUntilValue = (currentLimits ?? []).map((item) => item.unlimited_until).filter(Boolean).sort().at(-1) ?? null;
+    const currentUntil = currentUntilValue ? new Date(currentUntilValue) : null;
+    const baseDate = currentUntil && !Number.isNaN(currentUntil.getTime()) && currentUntil.getTime() > now.getTime()
+      ? currentUntil
+      : now;
+    const nextUntil = new Date(baseDate);
+    nextUntil.setDate(nextUntil.getDate() + addDays);
+
+    const { error } = await supabase.from("ai_user_product_limits").upsert(["ielts", "pte"].map((productScope) => ({
+        user_id: userId,
+        product_scope: productScope,
+        daily_limit: 3,
+        monthly_limit: 1000000,
+        is_unlimited: true,
+        unlimited_until: nextUntil.toISOString(),
+        updated_at: now.toISOString(),
+      })), { onConflict: "user_id,product_scope" });
+
+    if (error) {
+      return {
+        status: "error",
+        message: `追加失败：${error.message}`,
+      };
+    }
+
+    revalidatePath("/admin/ai-usage");
+
     return {
-      status: "error",
-      message: `保存失败：${error.message}`,
+      status: "success",
+      message: `已追加 ${addDays} 天统一 AI 会员，有效至 ${nextUntil.toLocaleString("zh-CN", { timeZone: "Australia/Sydney" })}`,
+      savedAt: Date.now(),
     };
   }
 
-  revalidatePath("/admin/ai-usage");
+  if (clearAccess) {
+    const { error } = await supabase
+      .from("ai_user_product_limits")
+      .update({
+        daily_limit: 3,
+        monthly_limit: 1000000,
+        is_unlimited: false,
+        unlimited_until: null,
+        updated_at: now.toISOString(),
+      })
+      .eq("user_id", userId);
 
-  return {
-    status: "success",
-    message: "已保存",
-    savedAt: Date.now(),
-  };
+    if (error) {
+      return {
+        status: "error",
+        message: `清除失败：${error.message}`,
+      };
+    }
+
+    revalidatePath("/admin/ai-usage");
+
+    return {
+      status: "success",
+      message: "已清除统一 AI 会员时间权限",
+      savedAt: Date.now(),
+    };
+  }
+
+  return { status: "error", message: "请选择 30、90 或 180 天。" };
 }
 
 export default async function AdminAiUsagePage() {
   await requireAdmin("/admin/ai-usage");
 
   const supabase = createAdminClient();
-  const { nowMs, todayStart, monthStart } = getUsageWindows();
+  const { nowMs, todayStart } = getUsageWindows();
 
-  const [limitsResult, todayLogsResult, monthLogsResult] = await Promise.all([
+  const [limitsResult, todayLogsResult, profilesResult] = await Promise.all([
     supabase
-      .from("ai_user_limits")
-      .select("user_id, daily_limit, monthly_limit, is_unlimited, unlimited_until, updated_at")
-      .order("updated_at", { ascending: false }),
+      .from("ai_user_product_limits")
+      .select("user_id, product_scope, is_unlimited, unlimited_until")
+      .order("user_id", { ascending: true })
+      .order("product_scope", { ascending: true }),
     supabase
       .from("ai_usage_logs")
-      .select("user_id")
+      .select("user_id, product_scope")
       .gte("created_at", todayStart)
-      .eq("status", "success"),
-    supabase
-      .from("ai_usage_logs")
-      .select("user_id")
-      .gte("created_at", monthStart)
-      .eq("status", "success"),
+      .eq("status", "success")
+      .in("product_scope", ["ielts", "pte"]),
+    supabase.from("profiles").select("id, email, full_name, exam_type, is_my_student").order("created_at", { ascending: true }),
   ]);
 
   const limits = limitsResult.data ?? [];
-  const userIds = limits.map((item) => item.user_id);
-  const { data: profiles } = userIds.length > 0
-    ? await supabase.from("profiles").select("id, email, full_name").in("id", userIds)
-    : { data: [] };
-  const profileMap = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
+  const profiles = profilesResult.data ?? [];
 
   const todayCounts = new Map<string, number>();
-  const monthCounts = new Map<string, number>();
-
   for (const log of todayLogsResult.data ?? []) {
     todayCounts.set(log.user_id, (todayCounts.get(log.user_id) ?? 0) + 1);
-  }
-
-  for (const log of monthLogsResult.data ?? []) {
-    monthCounts.set(log.user_id, (monthCounts.get(log.user_id) ?? 0) + 1);
   }
 
   return (
@@ -133,18 +160,13 @@ export default async function AdminAiUsagePage() {
         <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-5 shadow-[var(--shadow-sm)] sm:p-6">
           <p className="text-sm font-semibold text-[var(--text-soft)]">Admin</p>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--text)]">AI Usage 管理</h1>
-          <p className="mt-2 text-sm leading-6 text-[var(--text-soft)]">查看所有用户 AI 使用情况，并调整 daily/monthly limits 和无限额度。</p>
+          <p className="mt-2 text-sm leading-6 text-[var(--text-soft)]">统一管理学生 AI 会员，按 30 / 90 / 180 天追加时间；不再区分 IELTS AI 与 PTE AI。</p>
         </div>
 
         <div className="grid gap-4">
-          {limits.map((limit) => {
-            const profile = profileMap.get(limit.user_id);
-            const todayUsed = todayCounts.get(limit.user_id) ?? 0;
-            const monthUsed = monthCounts.get(limit.user_id) ?? 0;
-
-            const unlimitedExpired = Boolean(limit.is_unlimited && limit.unlimited_until && new Date(limit.unlimited_until).getTime() <= nowMs);
-
-            return <AdminAiLimitForm key={limit.user_id} action={updateAiLimit} initialState={initialAiLimitActionState} userId={limit.user_id} displayName={profile?.full_name || profile?.email || limit.user_id} email={profile?.email || limit.user_id} dailyLimit={limit.daily_limit} monthlyLimit={limit.monthly_limit} isUnlimited={limit.is_unlimited && !unlimitedExpired} unlimitedUntil={unlimitedExpired ? null : limit.unlimited_until} todayUsed={todayUsed} monthUsed={monthUsed} />;
+          {profiles.map((profile, index) => {
+            const activeUntil = limits.filter((item) => item.user_id === profile.id && item.is_unlimited && item.unlimited_until && new Date(item.unlimited_until).getTime() > nowMs).map((item) => item.unlimited_until as string).sort().at(-1) ?? null;
+            return <AdminAiLimitForm key={profile.id} action={updateAiLimit} initialState={initialAiLimitActionState} displayIndex={index + 1} userId={profile.id} displayName={profile.full_name || profile.email || profile.id} email={profile.email || profile.id} unlimitedUntil={activeUntil} todayUsed={todayCounts.get(profile.id) ?? 0} isVip={Boolean(profile.is_my_student)} />;
           })}
         </div>
       </section>

@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useState } from "react";
+import { usePteQuestionNavigation } from "@/lib/question-order-client";
+import { PteQuestionNavigationControls } from "@/components/pte/pte-question-navigation-controls";
 import { useRouter } from "next/navigation";
 import AiUsageConfirmDialog from "@/components/ai/ai-usage-confirm-dialog";
 import AiSubmitButton from "@/components/ai/ai-submit-button";
@@ -10,6 +11,7 @@ import { Badge } from "@/components/ui-v2/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui-v2/card";
 import { Textarea } from "@/components/ui-v2/textarea";
 import Tag from "@/components/ui/tag";
+import { AI_TEXT_LIMITS, countEnglishWords } from "@/lib/api/request-limits";
 import type { EssayAnswerRow, EssaySentenceRow } from "./page";
 
 type Props = {
@@ -18,7 +20,7 @@ type Props = {
 
     question_text: string;
 
-    answer: string;
+    answer?: string;
   };
 
   attempts: {
@@ -86,18 +88,6 @@ type SubmitResult = {
 
 type FeedbackWeakness = SubmitResult["aiFeedback"]["weaknesses"][number];
 
-function subscribeQuestionOrder(onStoreChange: () => void) {
-  window.addEventListener("storage", onStoreChange);
-  return () => window.removeEventListener("storage", onStoreChange);
-}
-
-function getQuestionOrderSnapshot() {
-  return sessionStorage.getItem("we-question-order") ?? "[]";
-}
-
-function getServerQuestionOrderSnapshot() {
-  return "[]";
-}
 
 function splitEssayIntoParagraphs(text: string) {
   const normalizedText = text.replace(/\\n/g, "\n").replace(/\r\n/g, "\n");
@@ -429,6 +419,7 @@ export default function EssayDetailClient({
   const [startedAt] = useState(() => Date.now());
 
   const [answer, setAnswer] = useState("");
+  const answerWordCount = countEnglishWords(answer);
 
   const [loading, setLoading] = useState(false);
 
@@ -438,40 +429,9 @@ export default function EssayDetailClient({
 
   const router = useRouter();
 
-  const questionOrderSnapshot = useSyncExternalStore(
-    subscribeQuestionOrder,
-    getQuestionOrderSnapshot,
-    getServerQuestionOrderSnapshot,
-  );
+  const questionNav = usePteQuestionNavigation("we", question.id);
 
-  const questionNav = useMemo(() => {
-    let ids: string[] = [];
-
-    try {
-      ids = JSON.parse(questionOrderSnapshot);
-    } catch {
-      ids = [];
-    }
-
-    const currentIndex = ids.findIndex((qId) => qId === question.id);
-
-    if (currentIndex === -1) {
-      return {
-        prevQuestionId: null,
-        nextQuestionId: null,
-        questionNumber: 0,
-      };
-    }
-
-    return {
-      prevQuestionId: currentIndex > 0 ? ids[currentIndex - 1] : null,
-      nextQuestionId:
-        currentIndex < ids.length - 1 ? ids[currentIndex + 1] : null,
-      questionNumber: currentIndex + 1,
-    };
-  }, [question.id, questionOrderSnapshot]);
-
-  const { prevQuestionId, nextQuestionId, questionNumber } = questionNav;
+  const { questionNumber } = questionNav;
 
   const handleSubmit = async () => {
     setLoading(true);
@@ -847,9 +807,13 @@ export default function EssayDetailClient({
         <Textarea
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
+          maxLength={AI_TEXT_LIMITS.pte_essay.maxChars}
           placeholder="在 20 分钟内 写一篇200词 - 300词的文章"
           className="min-h-[180px] px-5 py-4 text-[17px] leading-8 shadow-sm"
         />
+        <div className="mt-2 flex justify-end text-xs font-medium text-[var(--text-soft)]">
+          {answerWordCount}/{AI_TEXT_LIMITS.pte_essay.maxWords} words
+        </div>
       </div>
 
       {/* SUBMIT */}
@@ -862,79 +826,7 @@ export default function EssayDetailClient({
         </AiUsageConfirmDialog>
       </div>
 
-      {/* NAVIGATION */}
-
-      <div
-        className="
-                    mt-8
-                    flex items-center
-                    justify-between
-                "
-      >
-        {prevQuestionId ? (
-          <Link
-            href={`/pte/writing/essay/${prevQuestionId}`}
-            className="
-                            inline-flex
-                            items-center
-                            gap-2
-                            rounded
-                            border border-[var(--border)]
-                            bg-[var(--card)]
-                            px-3 py-3
-                            text-sm font-semibold
-                            text-[var(--text-soft)]
-                            transition
-                            hover:border-[var(--theme)]/30
-                            hover:text-[var(--theme)]
-                        "
-          >
-            <div className="h-5 w-5 text-[var(--primary)]">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <path d="M14.7 5.3a1 1 0 0 1 0 1.4L10.41 11H20a1 1 0 1 1 0 2h-9.59l4.3 4.3a1 1 0 0 1-1.42 1.4l-6-6a1 1 0 0 1 0-1.4l6-6a1 1 0 0 1 1.41 0z" />
-              </svg>
-            </div>
-
-            <span>上一题</span>
-          </Link>
-        ) : (
-          <div />
-        )}
-
-        {nextQuestionId ? (
-          <Link
-            href={`/pte/writing/essay/${nextQuestionId}`}
-            className="
-                            inline-flex
-                            items-center
-                            gap-2
-                            rounded
-                            bg-[var(--theme)]
-                            px-3 py-3
-                            text-sm font-semibold
-                            text-white
-                            transition
-                            hover:opacity-90
-                        "
-          >
-            <span>下一题</span>
-
-            <div className="h-5 w-5 text-white">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <path d="M9.3 18.7a1 1 0 0 1 0-1.4L13.59 13H4a1 1 0 1 1 0-2h9.59L9.3 6.7a1 1 0 1 1 1.42-1.4l6 6a1 1 0 0 1 0 1.4l-6 6a1 1 0 0 1-1.41 0z" />
-              </svg>
-            </div>
-          </Link>
-        ) : null}
-      </div>
+      <PteQuestionNavigationControls key={question.id} navigation={questionNav} routeBase="/pte/writing/essay" />
 
       {question.answer ? (
         <div

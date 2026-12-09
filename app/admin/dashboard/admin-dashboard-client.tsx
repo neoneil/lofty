@@ -5,6 +5,7 @@ import Image from "next/image";
 import { CalendarDays, ChevronDown, ChevronUp, Clock3, GraduationCap, Target } from "lucide-react";
 import AudioPlayer from "@/components/site/AudioPlayer";
 import { AnalyticsChart } from "@/components/dashboard-v2/analytics-chart";
+import { normalizePublicStorageUrl } from "@/lib/storage/public-url";
 
 type OverviewStats = {
   total_attempts: number;
@@ -20,7 +21,7 @@ type ActiveStudent = {
   avatar_url: string | null;
   latest_question_source: string | null;
   attempts: number;
-  last_submitted_at: string;
+  last_submitted_at: string | null;
 };
 
 type TypeSummary = {
@@ -36,6 +37,7 @@ type Practice = {
   sourceKind: string;
   questionSource: string;
   questionId: string;
+  questionPrompt?: string | null;
   submittedAt: string | null;
   audioUrl?: string | null;
   score?: number | null;
@@ -106,6 +108,8 @@ const TYPE_LABEL_MAP: Record<string, string> = {
   asq: "ASQ",
   rts: "RTS",
   sgd: "SGD",
+  ielts_speaking_ai: "IELTS Speaking AI",
+  ielts_writing_ai: "IELTS Writing AI",
   swt: "SWT",
   essay: "Essay",
   rfib: "RFIB",
@@ -122,6 +126,11 @@ const TYPE_LABEL_MAP: Record<string, string> = {
   hcs: "HCS",
   wfd: "WFD",
 };
+
+const SUMMARY_WITHOUT_CORRECTNESS = new Set([
+  "ielts_speaking_ai",
+  "ielts_writing_ai",
+]);
 
 function formatDateTime(value: string | null) {
   if (!value) return "—";
@@ -453,7 +462,7 @@ export default function AdminDashboardClient({ overview, students }: Props) {
                   >
                     {student.avatar_url ? (
                       <Image
-                        src={student.avatar_url}
+                        src={normalizePublicStorageUrl(student.avatar_url, "avatars")}
                         alt={displayName}
                         referrerPolicy="no-referrer"
                         width={40}
@@ -587,6 +596,9 @@ export default function AdminDashboardClient({ overview, students }: Props) {
               <div className="flex flex-wrap gap-2">
                 {summaries.map((summary) => {
                   const active = selectedType === summary.questionSource;
+                  const showCorrectness = !SUMMARY_WITHOUT_CORRECTNESS.has(
+                    summary.questionSource,
+                  );
 
                   return (
                     <button
@@ -607,9 +619,10 @@ export default function AdminDashboardClient({ overview, students }: Props) {
                           active ? "text-white/80" : "text-[var(--text-soft)]"
                         }`}
                       >
-                        {summary.attempts} attempts · {summary.correctCount} correct ·{" "}
-                        {summary.wrongCount}
-                        {" wrong"}
+                        {summary.attempts} attempts
+                        {showCorrectness
+                          ? ` · ${summary.correctCount} correct · ${summary.wrongCount} wrong`
+                          : ""}
                       </div>
                     </button>
                   );
@@ -707,6 +720,17 @@ export default function AdminDashboardClient({ overview, students }: Props) {
                                 </div>
                               ))}
                             </div>
+
+                            {practice.questionPrompt ? (
+                              <div>
+                                <div className="text-sm font-bold text-[var(--text)]">
+                                  Question
+                                </div>
+                                <p className="mt-2 whitespace-pre-wrap rounded border border-[var(--border)] bg-[var(--card)] p-3 text-sm leading-7 text-[var(--text)]">
+                                  {practice.questionPrompt}
+                                </p>
+                              </div>
+                            ) : null}
 
                             {practice.feedback ? (
                               <div>

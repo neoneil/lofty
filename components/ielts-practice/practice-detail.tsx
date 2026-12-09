@@ -5,6 +5,9 @@ import { FileAudio2, FileImage, Headphones, Mic, PenTool, Rows3 } from "lucide-r
 import { CollapsibleAnswer } from "@/components/ielts-practice/collapsible-answer";
 import { Badge } from "@/components/ui-v2/badge";
 import { Card, CardContent } from "@/components/ui-v2/card";
+import { SecureAudioPlayer } from "@/components/ui-v2/secure-audio-player";
+import { sanitizeRichHtml } from "@/lib/html/sanitize";
+import { normalizePublicStorageUrl } from "@/lib/storage/public-url";
 import { cn } from "@/lib/utils";
 import type { IeltsAnswer, IeltsAsset, IeltsBookPracticeData, IeltsModule, IeltsQuestion, IeltsSection, IeltsTest } from "@/lib/ielts/practice";
 
@@ -20,6 +23,7 @@ type ModuleType = (typeof MODULES)[number]["type"];
 type Props = {
   data: IeltsBookPracticeData;
   selectedTestNumber?: number;
+  isAdmin?: boolean;
 };
 
 type AudioItem = {
@@ -29,7 +33,7 @@ type AudioItem = {
   sectionId?: string;
 };
 
-export function IeltsPracticeDetail({ data, selectedTestNumber }: Props) {
+export function IeltsPracticeDetail({ data, selectedTestNumber, isAdmin = false }: Props) {
   if (!data.book) {
     return (
       <Card>
@@ -78,13 +82,13 @@ export function IeltsPracticeDetail({ data, selectedTestNumber }: Props) {
       </div>
 
       {visibleTests.map((test) => (
-        <TestBlock key={test.id} test={test} data={data} />
+        <TestBlock key={test.id} test={test} data={data} isAdmin={isAdmin} />
       ))}
     </div>
   );
 }
 
-function TestBlock({ test, data }: { test: IeltsTest; data: IeltsBookPracticeData }) {
+function TestBlock({ test, data, isAdmin }: { test: IeltsTest; data: IeltsBookPracticeData; isAdmin: boolean }) {
   const modules = data.modules.filter((module) => module.test_id === test.id);
 
   return (
@@ -106,7 +110,7 @@ function TestBlock({ test, data }: { test: IeltsTest; data: IeltsBookPracticeDat
         <div className="space-y-4">
           {MODULES.map((moduleInfo) => {
             const ieltsModule = modules.find((item) => item.module_type === moduleInfo.type);
-            return <ModuleBlock key={moduleInfo.type} moduleInfo={moduleInfo} ieltsModule={ieltsModule} data={data} testNumber={test.test_number} />;
+            return <ModuleBlock key={moduleInfo.type} moduleInfo={moduleInfo} ieltsModule={ieltsModule} data={data} testNumber={test.test_number} isAdmin={isAdmin} />;
           })}
         </div>
       </CardContent>
@@ -114,7 +118,7 @@ function TestBlock({ test, data }: { test: IeltsTest; data: IeltsBookPracticeDat
   );
 }
 
-function ModuleBlock({ moduleInfo, ieltsModule, data, testNumber }: { moduleInfo: (typeof MODULES)[number]; ieltsModule?: IeltsModule; data: IeltsBookPracticeData; testNumber: number }) {
+function ModuleBlock({ moduleInfo, ieltsModule, data, testNumber, isAdmin }: { moduleInfo: (typeof MODULES)[number]; ieltsModule?: IeltsModule; data: IeltsBookPracticeData; testNumber: number; isAdmin: boolean }) {
   const Icon = moduleInfo.icon;
   const sections = ieltsModule ? data.sections.filter((section) => section.module_id === ieltsModule.id) : [];
   const assets = ieltsModule ? data.assets.filter((asset) => asset.module_id === ieltsModule.id) : [];
@@ -146,7 +150,7 @@ function ModuleBlock({ moduleInfo, ieltsModule, data, testNumber }: { moduleInfo
         <div className="space-y-3">
           {fullAudioItems.length > 0 && <AssetAudioList items={fullAudioItems} />}
           {moduleInfo.type !== "reading" && imageAssets.length > 0 && <AssetImageList assets={imageAssets} />}
-          {sections.map((section) => <SectionBlock key={section.id} section={section} data={data} moduleType={moduleInfo.type} audioItems={moduleInfo.type === "reading" ? [] : audioItems.filter((item) => item.sectionId === section.id)} />)}
+          {sections.map((section) => <SectionBlock key={section.id} section={section} data={data} moduleType={moduleInfo.type} audioItems={moduleInfo.type === "reading" ? [] : audioItems.filter((item) => item.sectionId === section.id)} isAdmin={isAdmin} />)}
         </div>
       )}
     </section>
@@ -162,18 +166,22 @@ function PendingModule({ moduleType }: { moduleType: ModuleType }) {
 function AssetAudioList({ items }: { items: AudioItem[] }) {
   return (
     <div className="grid gap-3 lg:grid-cols-2">
-      {items.map((item) => (
-        <div key={item.asset.id} className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] p-4">
-          <div className="mb-3 flex items-start gap-2">
-            <FileAudio2 size={17} className="mt-0.5 shrink-0 text-[var(--primary)]" />
-            <div>
-              <div className="text-sm font-semibold text-[var(--text)]">{item.title}</div>
-              <div className="mt-0.5 text-xs text-[var(--text-soft)]">{item.subtitle}</div>
+      {items.map((item) => {
+        const audioUrl = getAssetUrl(item.asset);
+
+        return (
+          <div key={item.asset.id} className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] p-4">
+            <div className="mb-3 flex items-start gap-2">
+              <FileAudio2 size={17} className="mt-0.5 shrink-0 text-[var(--primary)]" />
+              <div>
+                <div className="text-sm font-semibold text-[var(--text)]">{item.title}</div>
+                <div className="mt-0.5 text-xs text-[var(--text-soft)]">{item.subtitle}</div>
+              </div>
             </div>
+            {audioUrl ? <SecureAudioPlayer src={audioUrl} preload="none" title={item.title} description={item.subtitle} compact /> : <p className="text-sm text-[var(--text-soft)]">音频链接暂不可用。</p>}
           </div>
-          {item.asset.public_url ? <audio controls preload="none" src={item.asset.public_url} className="w-full" /> : <p className="text-sm text-[var(--text-soft)]">音频链接暂不可用。</p>}
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -181,17 +189,25 @@ function AssetAudioList({ items }: { items: AudioItem[] }) {
 function AssetImageList({ assets }: { assets: IeltsAsset[] }) {
   return (
     <div className="grid gap-3 md:grid-cols-2">
-      {assets.map((asset, index) => (
-        <figure key={asset.id} className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)]">
-          {asset.public_url ? <img src={asset.public_url} alt={`剑桥雅思图片资料 ${index + 1}`} className="h-auto w-full object-contain" /> : <div className="p-4 text-sm text-[var(--text-soft)]">图片链接暂不可用。</div>}
-          <figcaption className="flex items-center gap-2 border-t border-[var(--border)] px-4 py-2 text-xs text-[var(--text-soft)]"><FileImage size={14} />图片资料 {index + 1}</figcaption>
-        </figure>
-      ))}
+      {assets.map((asset, index) => {
+        const imageUrl = getAssetUrl(asset);
+
+        return (
+          <figure key={asset.id} className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)]">
+            {imageUrl ? <img src={imageUrl} alt={`剑桥雅思图片资料 ${index + 1}`} className="h-auto w-full object-contain" /> : <div className="p-4 text-sm text-[var(--text-soft)]">图片链接暂不可用。</div>}
+            <figcaption className="flex items-center gap-2 border-t border-[var(--border)] px-4 py-2 text-xs text-[var(--text-soft)]"><FileImage size={14} />图片资料 {index + 1}</figcaption>
+          </figure>
+        );
+      })}
     </div>
   );
 }
 
-function SectionBlock({ section, data, moduleType, audioItems }: { section: IeltsSection; data: IeltsBookPracticeData; moduleType: ModuleType; audioItems: AudioItem[] }) {
+function getAssetUrl(asset: IeltsAsset) {
+  return normalizePublicStorageUrl(asset.public_url || asset.storage_path, asset.bucket || "ielts");
+}
+
+function SectionBlock({ section, data, moduleType, audioItems, isAdmin }: { section: IeltsSection; data: IeltsBookPracticeData; moduleType: ModuleType; audioItems: AudioItem[]; isAdmin: boolean }) {
   const questions = data.questions.filter((question) => question.section_id === section.id);
   const raw = section.raw_data;
 
@@ -212,14 +228,14 @@ function SectionBlock({ section, data, moduleType, audioItems }: { section: Ielt
 
       <div className="mt-4 space-y-4">
         {questions.map((question) => (
-          <QuestionBlock key={question.id} question={question} answer={data.answers.find((item) => item.question_id === question.id)} moduleType={moduleType} sectionTitle={section.passage_title || section.title || ""} sectionPassage={section.passage_text || stringValue(raw, "content")} />
+          <QuestionBlock key={question.id} question={question} answer={data.answers.find((item) => item.question_id === question.id)} moduleType={moduleType} sectionTitle={section.passage_title || section.title || ""} sectionPassage={section.passage_text || stringValue(raw, "content")} isAdmin={isAdmin} />
         ))}
       </div>
     </div>
   );
 }
 
-function QuestionBlock({ question, answer, moduleType, sectionTitle, sectionPassage }: { question: IeltsQuestion; answer?: IeltsAnswer; moduleType: ModuleType; sectionTitle: string; sectionPassage: string }) {
+function QuestionBlock({ question, answer, moduleType, sectionTitle, sectionPassage, isAdmin }: { question: IeltsQuestion; answer?: IeltsAnswer; moduleType: ModuleType; sectionTitle: string; sectionPassage: string; isAdmin: boolean }) {
   const questionRange = question.question_number_end && question.question_number_end !== question.question_number_start ? `${question.question_number_start}-${question.question_number_end}` : `${question.question_number_start}`;
   const sourceQuestions = arrayValue(question.content, "questions");
   const pageContent = stringValue(question.content, "page_content") || stringValue(question.content, "part_content");
@@ -244,7 +260,7 @@ function QuestionBlock({ question, answer, moduleType, sectionTitle, sectionPass
       {sourceQuestions.length > 0 && <QuestionList questions={sourceQuestions} />}
       {isAnswerBank && <CollapsibleAnswer label="查看备选答案"><OptionList options={question.options} /></CollapsibleAnswer>}
       {shouldShowOptions && <OptionList options={question.options} />}
-      {answer && <AnswerBlock answer={answer} />}
+      {isAdmin && answer && <AnswerBlock answer={answer} />}
     </article>
   );
 }
@@ -309,7 +325,7 @@ function AnswerBlock({ answer }: { answer: IeltsAnswer }) {
 
 function RichHtml({ html, compact = false }: { html?: string | null; compact?: boolean }) {
   if (!html) return null;
-  return <div className={cn("max-w-none text-[15px] leading-8 text-[var(--text-soft)] antialiased [&_*]:!border-[var(--border)] [&_*]:!bg-transparent [&_*]:!text-[var(--text-soft)] [&_a]:!text-[var(--primary)] [&_em]:!text-[var(--text)] [&_img]:my-3 [&_img]:max-w-full [&_img]:rounded-[var(--radius-md)] [&_li]:my-1.5 [&_p]:my-2.5 [&_strong]:!font-semibold [&_strong]:!text-[var(--text)] [&_table]:my-3 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-[var(--border)] [&_td]:p-2.5 [&_th]:border [&_th]:border-[var(--border)] [&_th]:p-2.5 [&_u]:!text-[var(--text)]", compact && "text-sm leading-7")} dangerouslySetInnerHTML={{ __html: normalizeQuestionBlanks(html) }} />;
+  return <div className={cn("max-w-none text-[15px] leading-8 text-[var(--text-soft)] antialiased [&_*]:!border-[var(--border)] [&_*]:!bg-transparent [&_*]:!text-[var(--text-soft)] [&_a]:!text-[var(--primary)] [&_em]:!text-[var(--text)] [&_img]:my-3 [&_img]:max-w-full [&_img]:rounded-[var(--radius-md)] [&_li]:my-1.5 [&_p]:my-2.5 [&_strong]:!font-semibold [&_strong]:!text-[var(--text)] [&_table]:my-3 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-[var(--border)] [&_td]:p-2.5 [&_th]:border [&_th]:border-[var(--border)] [&_th]:p-2.5 [&_u]:!text-[var(--text)]", compact && "text-sm leading-7")} dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(normalizeQuestionBlanks(html)) }} />;
 }
 
 function arrayValue(record: Record<string, unknown>, key: string) {

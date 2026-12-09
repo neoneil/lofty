@@ -2,19 +2,22 @@
 
 import type { User } from "@supabase/supabase-js";
 import { Check, ChevronDown, Loader2, UserCircle2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui-v2/button";
+import { getAccountStatusLabel, getAiAccessDetailLabels, type AiAccessStatusItem } from "@/lib/ai/access-status";
 import { Input } from "@/components/ui-v2/input";
 import LogoutButton from "@/components/auth/logout-button";
-import { getAchievementSnapshot } from "@/lib/achievements/client";
-import { createClient } from "@/lib/supabase/client";
+import { apiGet, apiPatch } from "@/lib/api/client";
+import { getPublicR2Url, normalizePublicStorageUrl } from "@/lib/storage/public-url";
 import { cn } from "@/lib/utils";
 
 type Profile = {
   full_name: string | null;
   email: string | null;
   avatar_url: string | null;
+  role?: string | null;
+  is_my_student?: boolean | null;
 };
 
 type StudyPlanSummary = {
@@ -35,20 +38,16 @@ type Props = {
 const AVATAR_BUCKET =
   process.env.NEXT_PUBLIC_AVATAR_BUCKET || "avatars";
 
-const AVATAR_FOLDERS = ["avatars", ""];
 const AVATAR_COUNT = 40;
 const MENU_ANIMATION_MS = 180;
 
-function getDefaultAvatarOptions(supabase: ReturnType<typeof createClient>) {
+function getDefaultAvatarOptions() {
   return Array.from({ length: AVATAR_COUNT }, (_, index) => {
     const name = `${String(index + 1).padStart(3, "0")}.png`;
-    const { data } = supabase.storage
-      .from(AVATAR_BUCKET)
-      .getPublicUrl(name);
 
     return {
       name,
-      url: data.publicUrl,
+      url: getPublicR2Url(AVATAR_BUCKET, name),
     };
   });
 }
@@ -75,7 +74,6 @@ function getAuthName(user: User | null) {
 export function ProfileMenu({
   user,
 }: Props) {
-  const supabase = useMemo(() => createClient(), []);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const [open, setOpen] = useState(false);
@@ -88,12 +86,12 @@ export function ProfileMenu({
   const [status, setStatus] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [studyPlan, setStudyPlan] = useState<StudyPlanSummary | null>(null);
+  const [aiProductAccess, setAiProductAccess] = useState<AiAccessStatusItem[]>([]);
   const [avatars, setAvatars] = useState<AvatarOption[]>([]);
   const [fullName, setFullName] = useState("");
   const [selectedAvatarUrl, setSelectedAvatarUrl] = useState<string | null>(
     null,
   );
-  const [achievementTitle, setAchievementTitle] = useState<string | null>(null);
 
   const email =
     profile?.email ||
@@ -105,8 +103,10 @@ export function ProfileMenu({
     getAuthName(user);
 
   const displayAvatar =
-    profile?.avatar_url ||
+    normalizePublicStorageUrl(profile?.avatar_url, "avatars") ||
     getAuthAvatar(user);
+  const accountLabel = getAccountStatusLabel({ role: profile?.role, isMyStudent: profile?.is_my_student, productAccess: aiProductAccess });
+  const aiAccessDetails = getAiAccessDetailLabels({ isMyStudent: profile?.is_my_student, productAccess: aiProductAccess });
 
   const initials =
     displayName.slice(0, 1).toUpperCase() || "U";
@@ -179,25 +179,30 @@ export function ProfileMenu({
         setStatus(null);
       }
 
-      const [{ data, error }, { data: studyPlanData, error: studyPlanError }] = await Promise.all([
-        supabase.from("profiles").select("full_name, email, avatar_url").eq("id", currentUser.id).maybeSingle(),
-        supabase.from("study_plans").select("exam_type, overall_target, exam_deadline").eq("user_id", currentUser.id).maybeSingle(),
-      ]);
+      let response: {
+        profile: Profile | null;
+        studyPlan: StudyPlanSummary | null;
+        aiProductAccess?: AiAccessStatusItem[] | null;
+      };
 
-      if (cancelled) {
+      try {
+        response = await apiGet<{ profile: Profile | null; studyPlan: StudyPlanSummary | null; aiProductAccess?: AiAccessStatusItem[] | null }>("/api/profile/me");
+      } catch (error) {
+        if (cancelled) {
+          return;
+        }
+
+        if (open) {
+          setStatus("个人资料加载失败。");
+          setLoadingProfile(false);
+        }
+        console.error("Profile query failed:", error);
         return;
       }
 
-      if (error) {
-        if (open) {
-          setStatus("个人资料加载失败。");
-        }
-      }
+      if (cancelled) return;
 
-      if (studyPlanError) {
-        console.error("Study plan summary query failed:", studyPlanError);
-      }
-
+      const data = response.profile;
       const nextProfile = data ?? {
         full_name: getAuthName(currentUser),
         email: currentUser.email ?? null,
@@ -205,7 +210,8 @@ export function ProfileMenu({
       };
 
       setProfile(nextProfile);
-      setStudyPlan(studyPlanData ?? null);
+      setStudyPlan(response.studyPlan ?? null);
+      setAiProductAccess(response.aiProductAccess ?? []);
       setFullName(nextProfile.full_name?.trim() || getAuthName(currentUser));
       setSelectedAvatarUrl(nextProfile.avatar_url || getAuthAvatar(currentUser));
       if (open) {
@@ -218,35 +224,7 @@ export function ProfileMenu({
     return () => {
       cancelled = true;
     };
-  }, [open, supabase, user]);
-
-  useEffect(() => {
-    if (!user) return;
-
-    const controller = new AbortController();
-
-    async function loadAchievementTitle() {
-      try {
-        const data = await getAchievementSnapshot();
-        if (controller.signal.aborted) return;
-        setAchievementTitle(data.overall_achievement_title?.trim() || null);
-      } catch (error) {
-        if (!(error instanceof DOMException && error.name === "AbortError")) console.error("Failed to load achievement title", error);
-      }
-    }
-
-    loadAchievementTitle();
-    return () => controller.abort();
-  }, [user]);
-
-  useEffect(() => {
-    const handleAchievementSnapshot = (event: WindowEventMap["lofty:achievement-snapshot"]) => {
-      setAchievementTitle(event.detail.overallAchievementTitle?.trim() || null);
-    };
-
-    window.addEventListener("lofty:achievement-snapshot", handleAchievementSnapshot);
-    return () => window.removeEventListener("lofty:achievement-snapshot", handleAchievementSnapshot);
-  }, []);
+  }, [open, user]);
 
   useEffect(() => {
     if (!open || avatars.length > 0) {
@@ -258,48 +236,18 @@ export function ProfileMenu({
     async function loadAvatars() {
       setLoadingAvatars(true);
 
-      for (const folder of AVATAR_FOLDERS) {
-        const { data, error } = await supabase.storage
-          .from(AVATAR_BUCKET)
-          .list(folder, {
-            limit: 80,
-            sortBy: {
-              column: "name",
-              order: "asc",
-            },
-          });
+      try {
+        const response = await apiGet<{ avatars: AvatarOption[] }>("/api/profile/me?includeAvatars=1");
 
-        if (cancelled) {
-          return;
+        if (!cancelled && response.avatars?.length) {
+          setAvatars(response.avatars);
         }
-
-        if (error || !data?.length) {
-          continue;
-        }
-
-        const options = data
-          .filter((item) => /\.(png|jpe?g|webp|gif)$/i.test(item.name))
-          .slice(0, 40)
-          .map((item) => {
-            const path = folder ? `${folder}/${item.name}` : item.name;
-            const { data: publicUrl } = supabase.storage
-              .from(AVATAR_BUCKET)
-              .getPublicUrl(path);
-
-            return {
-              name: item.name,
-              url: publicUrl.publicUrl,
-            };
-          });
-
-        if (options.length > 0) {
-          setAvatars(options);
-          break;
-        }
+      } catch (error) {
+        console.error("Avatar list query failed:", error);
       }
 
       setAvatars((current) =>
-        current.length > 0 ? current : getDefaultAvatarOptions(supabase),
+        current.length > 0 ? current : getDefaultAvatarOptions(),
       );
       setLoadingAvatars(false);
     }
@@ -309,7 +257,7 @@ export function ProfileMenu({
     return () => {
       cancelled = true;
     };
-  }, [avatars.length, open, supabase]);
+  }, [avatars.length, open]);
 
   async function handleSave() {
     if (!user || saving) {
@@ -332,15 +280,13 @@ export function ProfileMenu({
       avatar_url: selectedAvatarUrl,
     };
 
-    const { data, error } = await supabase
-      .from("profiles")
-      .update(payload)
-      .eq("id", user.id)
-      .select("full_name, email, avatar_url")
-      .maybeSingle();
+    let data: Profile;
 
-    if (error || !data) {
-      setStatus("保存失败，请稍后再试。");
+    try {
+      const response = await apiPatch<{ profile: Profile }>("/api/profile/me", payload);
+      data = response.profile;
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "保存失败，请稍后再试。");
       setSaving(false);
       return;
     }
@@ -360,7 +306,7 @@ export function ProfileMenu({
   return (
     <div
       ref={menuRef}
-      className="relative"
+      className="group relative"
     >
       <button
         type="button"
@@ -386,7 +332,6 @@ export function ProfileMenu({
 
         <div className="hidden min-w-0 text-left lg:block">
           <div className="flex max-w-56 items-center gap-1.5">
-            {achievementTitle ? <span className="max-w-24 shrink-0 truncate rounded-[3px] border border-[var(--border-strong)] bg-[var(--bg-soft)] px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-[var(--primary)]">{achievementTitle}</span> : null}
             <span className="min-w-0 truncate text-sm font-medium text-[var(--text)]">{displayName}</span>
           </div>
 
@@ -403,6 +348,32 @@ export function ProfileMenu({
           )}
         />
       </button>
+
+      {!open ? (
+        <div className="pointer-events-none absolute right-0 top-[calc(100%+0.5rem)] z-50 w-72 translate-y-1 opacity-0 transition duration-150 group-hover:translate-y-0 group-hover:opacity-100">
+          <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-3 text-left shadow-[var(--shadow-lg)]">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-md)] bg-[var(--primary-soft)] text-sm font-bold text-[var(--primary)]">
+                {displayAvatar ? <img src={displayAvatar} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : initials}
+              </div>
+              <div className="min-w-0">
+                <div className="truncate text-sm font-bold text-[var(--text)]">{displayName}</div>
+                <div className="truncate text-xs text-[var(--text-soft)]">{email}</div>
+              </div>
+            </div>
+
+            <div className="mt-3 grid gap-2">
+              <div className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-soft)] px-3 py-2">
+                <span className="text-xs font-semibold text-[var(--text-faint)]">账户状态</span>
+                <span className="text-xs font-bold text-[var(--text)]">{accountLabel}</span>
+              </div>
+              <div className="grid gap-1 rounded-[var(--radius-sm)] border border-[var(--primary)]/20 bg-[var(--primary-soft)] px-3 py-2 text-xs font-bold text-[var(--primary)]">
+                {aiAccessDetails.map((item) => <div key={item} className="truncate">{item}</div>)}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {renderMenu ? (
         <div
@@ -449,10 +420,9 @@ export function ProfileMenu({
                 </div>
               </div>
 
-              <div className="grid min-w-0 flex-1 grid-cols-3 gap-2 sm:ml-auto sm:max-w-[430px]">
-                <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-3 py-2.5"><div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-faint)]">考试类型</div><div className="mt-1 truncate text-sm font-semibold text-[var(--text)]">{loadingProfile ? "--" : studyPlan?.exam_type || "未设置"}</div></div>
-                <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-3 py-2.5"><div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-faint)]">总分目标</div><div className="mt-1 truncate text-sm font-semibold text-[var(--primary)]">{loadingProfile ? "--" : studyPlan?.overall_target ?? "未设置"}</div></div>
-                <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-3 py-2.5"><div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-faint)]">考试日期</div><div className="mt-1 truncate text-sm font-semibold text-[var(--text)]">{loadingProfile ? "--" : studyPlan?.exam_deadline || "未设置"}</div></div>
+              <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:ml-auto sm:max-w-[360px]">
+                <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-3 py-2.5"><div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-faint)]">考试类型</div><div className="mt-1 truncate text-sm font-semibold text-[var(--text)]">{loadingProfile ? "--" : studyPlan?.exam_type || "IELTS"}</div></div>
+                <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-3 py-2.5"><div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-faint)]">账户类型</div><div className="mt-1 truncate text-sm font-semibold text-[var(--primary)]">{loadingProfile ? "--" : accountLabel}</div></div>
               </div>
             </div>
 
