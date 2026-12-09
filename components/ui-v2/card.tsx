@@ -28,7 +28,7 @@ export function CardHeader({
   return (
     <div
       className={cn(
-        "flex items-center justify-between px-6 pt-6",
+        "flex min-w-0 flex-col items-start gap-3 px-4 pt-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:pt-6",
         className
       )}
       {...props}
@@ -79,7 +79,7 @@ export function CardContent({
   return (
     <div
       className={cn(
-        "p-6",
+        "min-w-0 p-4 sm:p-6",
         className
       )}
       {...props}
@@ -96,7 +96,7 @@ export function CardFooter({
   return (
     <div
       className={cn(
-        "flex items-center gap-3 px-6 pb-6",
+        "flex min-w-0 flex-wrap items-center gap-3 px-4 pb-4 sm:px-6 sm:pb-6",
         className
       )}
       {...props}

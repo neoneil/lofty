@@ -6,9 +6,11 @@ import { Badge } from "@/components/ui-v2/badge";
 import { Card, CardContent } from "@/components/ui-v2/card";
 import { requireUser } from "@/lib/auth/require-user";
 import { BRAND_ENGLISH_CN } from "@/lib/brand";
+import { getStudentAccess } from "@/lib/access/student-access";
 
 export default async function CoursesPage() {
-  const { supabase } = await requireUser("/my-courses");
+  const { supabase, user } = await requireUser("/my-courses");
+  const access = await getStudentAccess(user.id, user.email ?? null);
 
   const { data, error } = await supabase
     .from("courses")
@@ -18,7 +20,15 @@ export default async function CoursesPage() {
     .order("sort_order", { ascending: true })
     .order("published_at", { ascending: false });
 
-  const courses = (data ?? []) as CourseCardData[];
+  const allCourses = (data ?? []) as CourseCardData[];
+  const courses = allCourses.filter((course) => {
+    const category = course.category.toLowerCase();
+    if (access.isAdmin) return true;
+    if (access.examType === "ielts") return category !== "pte" && category !== "loftypte";
+    return category !== "ielts";
+  });
+  const hasFullCourseAccess = access.accountType !== "ordinary";
+  const firstTedId = courses.find((course) => course.category.toLowerCase() === "ted")?.id ?? null;
   const categories = Array.from(new Set(courses.map((course) => course.category)));
   const totalSeconds = courses.reduce((total, course) => total + (course.duration_seconds ?? 0), 0);
   const subtitleCount = courses.filter((course) => course.subtitle_en_url || course.subtitle_zh_url).length;
@@ -57,7 +67,7 @@ export default async function CoursesPage() {
           {!error && courses.length === 0 ? <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--border)] bg-[var(--card)] p-10 text-center"><BookOpen size={30} className="mx-auto text-[var(--text-faint)]" /><h3 className="mt-4 font-semibold text-[var(--text)]">暂无已发布视频课程</h3><p className="mt-2 text-sm text-[var(--text-soft)]">课程发布后会自动显示在这里，你仍可通过上方入口查看报课课程。</p></div> : null}
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {courses.map((course) => <CourseCard key={course.id} course={course} />)}
+            {courses.map((course) => <CourseCard key={course.id} course={course} locked={!hasFullCourseAccess && course.id !== firstTedId} />)}
           </div>
         </section>
       </div>

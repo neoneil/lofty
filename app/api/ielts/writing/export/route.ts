@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { PDFDocument, StandardFonts, rgb, degrees, PDFFont } from "pdf-lib";
 import { requireUser } from "@/lib/auth/require-user";
+import { getStudentAccess } from "@/lib/access/student-access";
 
 type WritingTopic = {
   id: string;
@@ -183,7 +184,9 @@ function addWatermarkAndFooter(
 export async function POST(req: NextRequest) {
   try {
     const payload = (await req.json()) as ExportPayload;
-    const { supabase } = await requireUser("/ielts/writing");
+    const { supabase, user } = await requireUser("/ielts/writing");
+    const access = await getStudentAccess(user.id, user.email ?? null);
+    if (access.accountType === "ordinary") return Response.json({ message: "下载功能需要 AI 会员权限。" }, { status: 403 });
 
     let query = supabase
       .schema("ielts")

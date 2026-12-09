@@ -1,4 +1,5 @@
-import { BookOpenCheck, CalendarDays, CheckCircle2, NotebookPen } from "lucide-react";
+import Link from "next/link";
+import { BookOpenCheck, CalendarDays, CheckCircle2, LockKeyhole, NotebookPen } from "lucide-react";
 
 import {
   WritingFeedbackHistoryClient,
@@ -10,6 +11,7 @@ import { listStudentHomework } from "@/lib/homework/server";
 import type { HomeworkAssignment } from "@/lib/homework/types";
 import { requireUser } from "@/lib/auth/require-user";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getStudentAccess } from "@/lib/access/student-access";
 
 export const dynamic = "force-dynamic";
 
@@ -105,6 +107,22 @@ async function listStudentWritingFeedback(
 
 export default async function HomeworkPage() {
   const { user } = await requireUser("/homework");
+  const access = await getStudentAccess(user.id, user.email ?? null);
+
+  if (!access.isVip && !access.isAdmin) {
+    return (
+      <main className="mx-auto w-full max-w-5xl p-4 text-[var(--text)] sm:p-6">
+        <section className="border border-[var(--border)] bg-[var(--card)] p-6 shadow-[var(--shadow-sm)] sm:p-9">
+          <div className="flex h-12 w-12 items-center justify-center bg-[var(--primary-soft)] text-[var(--primary)]"><LockKeyhole size={23} /></div>
+          <Badge variant="outline" className="mt-5"><NotebookPen size={13} className="mr-1.5" />我的作业</Badge>
+          <h1 className="mt-4 text-2xl font-bold sm:text-3xl">VIP 学员专属作业与老师反馈</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-7 text-[var(--text-soft)]">小马哥会根据 VIP 学员的学习进度布置作业，并在这里发布批改记录和针对性反馈。当前账户暂时没有老师布置作业的权限。</p>
+          <div className="mt-6 flex flex-wrap gap-3"><Link href="/contact" className="bg-[var(--primary)] px-5 py-3 text-sm font-bold text-white">联系老师了解课程</Link><Link href="/courses" className="border border-[var(--border)] px-5 py-3 text-sm font-bold text-[var(--text)]">查看课程介绍</Link></div>
+        </section>
+      </main>
+    );
+  }
+
   let assignments: HomeworkAssignment[] = [];
   let writingFeedback: WritingFeedbackHistoryItem[] = [];
   let tableReady = true;

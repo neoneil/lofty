@@ -214,7 +214,7 @@ export function IeltsMockExamClient({ initialExam }: { initialExam: IeltsMockExa
       {phase === "writing" ? <WritingSection exam={initialExam} answers={answers} setAnswer={setAnswer} /> : null}
       {phase === "speaking" ? <SpeakingSection exam={initialExam} answers={answers} setAnswer={setAnswer} /> : null}
 
-      <footer className="sticky bottom-0 z-30 border-t border-[#d1d5db] bg-white px-4 py-3 shadow">
+      <footer className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 border-t border-[#d1d5db] bg-white px-4 py-3 shadow md:bottom-0">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#6b7280]"><Save size={14} />答案变化后会自动保存</div>
           <Button type="button" onClick={moveNextSection} disabled={submitting} className="gap-2">{phase === "speaking" ? submitting ? "提交中..." : "提交整场模考" : "进入下一部分"}<ArrowRight size={16} /></Button>

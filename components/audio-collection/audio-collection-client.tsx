@@ -546,7 +546,7 @@ export default function AudioCollectionClient({ groups }: Props) {
       </section>
 
       {currentQuestion ? (
-        <div className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)]/95 p-3 shadow-[var(--shadow-lg)] backdrop-blur lg:hidden">
+        <div className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)]/95 p-3 shadow-[var(--shadow-lg)] backdrop-blur md:hidden">
           <div className="flex items-center gap-3">
             <button type="button" onClick={goToPrevious} disabled={safeCurrentIndex === 0} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg-soft)] text-[var(--text-soft)] disabled:opacity-40"><SkipBack size={16} /></button>
             <button type="button" onClick={isPlaying ? pause : play} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-white shadow-[var(--shadow-sm)]">{isPlaying ? <Pause size={18} /> : <Play size={18} />}</button>

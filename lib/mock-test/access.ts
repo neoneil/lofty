@@ -1,8 +1,8 @@
 import "server-only";
 
-import { createAdminClient } from "@/lib/supabase/admin";
+import { getStudentAccess } from "@/lib/access/student-access";
 
-export const MOCK_TEST_LIMIT_MESSAGE = "普通账号只有一次模考机会。内部学生或 AI 永久无限账号可无限模考。";
+export const MOCK_TEST_LIMIT_MESSAGE = "模考为付费学员与 VIP 学员功能。开通会员后可使用完整模考。";
 
 export type MockTestAccess = {
   canStartNewAttempt: boolean;
@@ -27,44 +27,11 @@ export function isMockTestQuotaError(error: unknown): error is MockTestQuotaErro
 }
 
 export async function getMockTestAccess(userId: string): Promise<MockTestAccess> {
-  const supabase = createAdminClient();
-
-  const [profileResult, limitResult, attemptsResult] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("is_my_student")
-      .eq("id", userId)
-      .maybeSingle(),
-    supabase
-      .from("ai_user_limits")
-      .select("is_unlimited, unlimited_until")
-      .eq("user_id", userId)
-      .maybeSingle(),
-    supabase
-      .schema("mock_exam")
-      .from("attempts")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId),
-  ]);
-
-  if (profileResult.error) {
-    console.error("Failed to check mock-test profile access:", profileResult.error.message);
-  }
-
-  if (limitResult.error) {
-    console.error("Failed to check mock-test AI limit access:", limitResult.error.message);
-  }
-
-  if (attemptsResult.error) {
-    throw attemptsResult.error;
-  }
-
-  const isInternalStudent = Boolean(profileResult.data?.is_my_student);
-  const isPermanentAiUnlimited = Boolean(limitResult.data?.is_unlimited && !limitResult.data.unlimited_until);
-  const isUnlimited = isInternalStudent || isPermanentAiUnlimited;
-  const attemptCount = attemptsResult.count ?? 0;
-  const usedFreeAttempt = attemptCount > 0;
-  const canStartNewAttempt = isUnlimited || !usedFreeAttempt;
+  const studentAccess = await getStudentAccess(userId);
+  const isUnlimited = studentAccess.accountType !== "ordinary";
+  const attemptCount = 0;
+  const usedFreeAttempt = false;
+  const canStartNewAttempt = isUnlimited;
 
   return {
     canStartNewAttempt,

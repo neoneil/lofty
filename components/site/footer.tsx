@@ -15,19 +15,19 @@ import { BRAND_EDUCATION_CN } from "@/lib/brand";
 
 const serviceLinks = [
   {
-    href: "/pte",
-    label: "PTE 智能练习",
-    description: "题库、AI 评分与分项训练",
+    href: "/courses/ielts",
+    label: "IELTS 课程",
+    description: "一对一、小班与周末刷题课程",
   },
   {
-    href: "/ielts",
-    label: "IELTS 提分课程",
-    description: "写作、口语与综合备考",
+    href: "/courses/pte",
+    label: "PTE 课程",
+    description: "机考题型、口语评分与系统训练",
   },
   {
-    href: "/courses",
-    label: "课程方案",
-    description: "一对一、小班与目标分数路径",
+    href: "/membership",
+    label: "AI 学习会员",
+    description: "题库、AI、模考与正式课程",
   },
 ];
 
@@ -37,8 +37,8 @@ const resourceLinks = [
     label: "备考文章",
   },
   {
-    href: "/study-plan",
-    label: "学习计划",
+    href: "/#faq",
+    label: "常见问题",
   },
   {
     href: "/contact",
@@ -145,16 +145,16 @@ export default function Footer() {
 
               <div className="flex flex-col gap-3 sm:flex-row lg:flex-col xl:flex-row">
                 <Link
-                  href="/contact"
+                  href="/contact#contact-form"
                   className="inline-flex h-11 items-center justify-center rounded-[var(--radius-md)] bg-[var(--primary)] px-5 text-sm font-semibold text-white shadow-[var(--shadow-sm)] transition hover:bg-[var(--primary-hover)]"
                 >
-                  预约咨询
+                  免费预约学习诊断
                 </Link>
                 <Link
-                  href="/pte"
+                  href="/membership"
                   className="inline-flex h-11 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] px-5 text-sm font-semibold text-[var(--text)] shadow-[var(--shadow-xs)] transition hover:bg-[var(--bg-soft)]"
                 >
-                  开始练习
+                  查看 AI 会员
                 </Link>
               </div>
             </div>

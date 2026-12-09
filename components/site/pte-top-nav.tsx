@@ -329,10 +329,10 @@ function PTEPracticeHero({ currentMain }: { currentMain: MainTab }) {
   const meta = SECTION_META[currentMain];
 
   return (
-    <section className="mb-4 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[linear-gradient(112deg,#f7fbff_0%,#eef6ff_48%,#fff8f0_100%)] shadow-[var(--shadow-sm)]">
+    <section className="mb-4 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[linear-gradient(112deg,var(--card)_0%,var(--primary-soft)_48%,var(--warning-soft)_100%)] shadow-[var(--shadow-sm)]">
       <div className="grid gap-4 px-5 py-5 sm:grid-cols-[minmax(0,1fr)_340px] sm:px-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:px-7">
         <div className="flex min-h-[156px] flex-col justify-center">
-          <span className="mb-4 w-fit rounded-full border border-[var(--primary)]/15 bg-white/75 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--primary)]">
+          <span className="mb-4 w-fit rounded-full border border-[var(--primary)]/15 bg-[var(--card)] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--primary)]">
             {meta.eyebrow}
           </span>
           <h1 className="text-3xl font-black leading-tight text-[var(--text)] sm:text-4xl lg:text-5xl">
@@ -341,11 +341,11 @@ function PTEPracticeHero({ currentMain }: { currentMain: MainTab }) {
           <p className="mt-3 max-w-2xl text-sm font-medium leading-6 text-[var(--text-soft)] sm:text-base">
             {meta.description}
           </p>
-          <span className="mt-5 w-fit rounded-[var(--radius-sm)] bg-white/80 px-3 py-2 text-xs font-bold text-[var(--text)] shadow-[var(--shadow-sm)]">
+          <span className="mt-5 w-fit rounded-[var(--radius-sm)] bg-[var(--card)] px-3 py-2 text-xs font-bold text-[var(--text)] shadow-[var(--shadow-sm)]">
             {meta.metric}
           </span>
         </div>
-        <div className="relative hidden min-h-[178px] items-end justify-end overflow-hidden rounded-[var(--radius-lg)] bg-[#dfeeff] sm:flex">
+        <div className="relative hidden min-h-[178px] items-end justify-end overflow-hidden rounded-[var(--radius-lg)] bg-[var(--primary-soft)] sm:flex">
           <span
             aria-hidden="true"
             className="absolute inset-0 bg-cover bg-no-repeat"
@@ -354,7 +354,7 @@ function PTEPracticeHero({ currentMain }: { currentMain: MainTab }) {
               backgroundPosition: "center",
             }}
           />
-          <span className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-[#eef6ff] via-[#eef6ff]/65 to-transparent" />
+          <span className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-[var(--primary-soft)] via-[var(--primary-soft)]/65 to-transparent" />
         </div>
       </div>
     </section>
@@ -644,7 +644,7 @@ export default function PTETopNav({
             aria-label="Scroll question types left"
             disabled={!scrollState.canScrollLeft}
             onClick={() => scrollNav(-1)}
-            className="absolute left-0 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border)] bg-white/95 text-[var(--text)] shadow-[var(--shadow-md)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:pointer-events-none disabled:opacity-35"
+            className="absolute left-0 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--text)] shadow-[var(--shadow-md)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:pointer-events-none disabled:opacity-35"
           >
             <ChevronLeft size={18} />
           </button>
@@ -688,7 +688,7 @@ export default function PTETopNav({
             aria-label="Scroll question types right"
             disabled={!scrollState.canScrollRight}
             onClick={() => scrollNav(1)}
-            className="absolute right-0 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border)] bg-white/95 text-[var(--text)] shadow-[var(--shadow-md)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:pointer-events-none disabled:opacity-35"
+            className="absolute right-0 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--text)] shadow-[var(--shadow-md)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:pointer-events-none disabled:opacity-35"
           >
             <ChevronRight size={18} />
           </button>

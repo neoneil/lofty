@@ -9,13 +9,6 @@ export const AI_ACCESS_PACKAGES = [
     priceEnvVar: "STRIPE_PRICE_AI_30_DAYS",
   },
   {
-    code: "ai_60_days",
-    days: 60,
-    label: "60 天 AI 权限",
-    amountAudCents: 3500,
-    priceEnvVar: "STRIPE_PRICE_AI_60_DAYS",
-  },
-  {
     code: "ai_90_days",
     days: 90,
     label: "90 天 AI 权限",

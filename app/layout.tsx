@@ -2,11 +2,12 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
-import "./ui-skins.css";
 
 import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
 import { DictionaryProvider } from "@/components/dictionary/dictionary-context";
+import { StructuredData } from "@/components/seo/structured-data";
 // import AuthDebug from "@/components/debug/auth-debug";
 import LazyGlobalWidgets from "@/components/lazy-global-widgets";
 import SearchProvider from "@/components/search/search-provider";
@@ -55,6 +56,14 @@ export const metadata: Metadata = {
     siteName: BRAND_ENGLISH_CN,
     locale: "zh_CN",
     type: "website",
+    images: [{ url: "/hero4.webp", width: 1811, height: 868, alt: "小马哥教育 IELTS 与 PTE 学习平台" }],
+  },
+
+  twitter: {
+    card: "summary_large_image",
+    title: `${BRAND_ENGLISH_CN}｜雅思 PTE 英语提分平台`,
+    description: "专注雅思与 PTE 提分，结合专业课程、题库练习和 AI 学习反馈。",
+    images: ["/hero4.webp"],
   },
 
   robots: {
@@ -77,11 +86,9 @@ function ThemeScript() {
   try {
     const storedTheme = window.localStorage.getItem("lofty-theme");
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const theme = storedTheme || (prefersDark ? "dark" : "light");
+    const theme = !storedTheme || storedTheme === "system" ? (prefersDark ? "dark" : "light") : storedTheme;
     document.documentElement.classList.toggle("dark", theme === "dark");
     document.documentElement.dataset.theme = theme;
-    const storedUiSkin = window.localStorage.getItem("lofty-ui-skin") || "default";
-    document.documentElement.dataset.uiSkin = storedUiSkin;
     document.documentElement.style.colorScheme = theme;
     document.documentElement.style.setProperty("--hero-image", theme === "dark" ? "url('/hero_dark.webp')" : "url('/hero4.webp')");
   } catch {}
@@ -90,6 +97,24 @@ function ThemeScript() {
 
   return <script dangerouslySetInnerHTML={{ __html: script }} />;
 }
+
+const organizationSchema = {
+  "@context": "https://schema.org",
+  "@type": "EducationalOrganization",
+  "@id": "https://www.loftypte.com.au/#organization",
+  name: "小马哥教育",
+  alternateName: "Lofty Education",
+  url: "https://www.loftypte.com.au",
+  logo: "https://www.loftypte.com.au/ma3.png",
+  description: "位于澳大利亚墨尔本的 IELTS 与 PTE 课程及在线学习平台。",
+  founder: { "@type": "Person", name: "Neil" },
+  address: {
+    "@type": "PostalAddress",
+    addressLocality: "Melbourne",
+    addressRegion: "VIC",
+    addressCountry: "AU",
+  },
+};
 
 export default function RootLayout({
   children,
@@ -104,6 +129,7 @@ export default function RootLayout({
         className={`${plusJakartaSans.variable} min-h-screen bg-[var(--bg)] text-[var(--text)] antialiased`}
       >
         <ThemeScript />
+        <StructuredData data={organizationSchema} />
         {/* <AuthDebug /> */}
         <div className="fixed-bg" />
 
@@ -120,6 +146,7 @@ export default function RootLayout({
         </DictionaryProvider>
 
         <Analytics />
+        <SpeedInsights sampleRate={1} />
 
       </body>
 

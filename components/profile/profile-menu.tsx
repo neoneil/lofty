@@ -8,7 +8,6 @@ import { Button } from "@/components/ui-v2/button";
 import { getAccountStatusLabel, getAiAccessDetailLabels, type AiAccessStatusItem } from "@/lib/ai/access-status";
 import { Input } from "@/components/ui-v2/input";
 import LogoutButton from "@/components/auth/logout-button";
-import { getAchievementSnapshot } from "@/lib/achievements/client";
 import { apiGet, apiPatch } from "@/lib/api/client";
 import { getPublicR2Url, normalizePublicStorageUrl } from "@/lib/storage/public-url";
 import { cn } from "@/lib/utils";
@@ -93,7 +92,6 @@ export function ProfileMenu({
   const [selectedAvatarUrl, setSelectedAvatarUrl] = useState<string | null>(
     null,
   );
-  const [achievementTitle, setAchievementTitle] = useState<string | null>(null);
 
   const email =
     profile?.email ||
@@ -229,34 +227,6 @@ export function ProfileMenu({
   }, [open, user]);
 
   useEffect(() => {
-    if (!user || !open) return;
-
-    const controller = new AbortController();
-
-    async function loadAchievementTitle() {
-      try {
-        const data = await getAchievementSnapshot();
-        if (controller.signal.aborted) return;
-        setAchievementTitle(data.overall_achievement_title?.trim() || null);
-      } catch (error) {
-        if (!(error instanceof DOMException && error.name === "AbortError")) console.error("Failed to load achievement title", error);
-      }
-    }
-
-    loadAchievementTitle();
-    return () => controller.abort();
-  }, [open, user]);
-
-  useEffect(() => {
-    const handleAchievementSnapshot = (event: WindowEventMap["lofty:achievement-snapshot"]) => {
-      setAchievementTitle(event.detail.overallAchievementTitle?.trim() || null);
-    };
-
-    window.addEventListener("lofty:achievement-snapshot", handleAchievementSnapshot);
-    return () => window.removeEventListener("lofty:achievement-snapshot", handleAchievementSnapshot);
-  }, []);
-
-  useEffect(() => {
     if (!open || avatars.length > 0) {
       return;
     }
@@ -362,7 +332,6 @@ export function ProfileMenu({
 
         <div className="hidden min-w-0 text-left lg:block">
           <div className="flex max-w-56 items-center gap-1.5">
-            {achievementTitle ? <span className="max-w-24 shrink-0 truncate rounded-[3px] border border-[var(--border-strong)] bg-[var(--bg-soft)] px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-[var(--primary)]">{achievementTitle}</span> : null}
             <span className="min-w-0 truncate text-sm font-medium text-[var(--text)]">{displayName}</span>
           </div>
 
@@ -451,10 +420,9 @@ export function ProfileMenu({
                 </div>
               </div>
 
-              <div className="grid min-w-0 flex-1 grid-cols-3 gap-2 sm:ml-auto sm:max-w-[430px]">
-                <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-3 py-2.5"><div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-faint)]">考试类型</div><div className="mt-1 truncate text-sm font-semibold text-[var(--text)]">{loadingProfile ? "--" : studyPlan?.exam_type || "未设置"}</div></div>
-                <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-3 py-2.5"><div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-faint)]">总分目标</div><div className="mt-1 truncate text-sm font-semibold text-[var(--primary)]">{loadingProfile ? "--" : studyPlan?.overall_target ?? "未设置"}</div></div>
-                <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-3 py-2.5"><div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-faint)]">考试日期</div><div className="mt-1 truncate text-sm font-semibold text-[var(--text)]">{loadingProfile ? "--" : studyPlan?.exam_deadline || "未设置"}</div></div>
+              <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:ml-auto sm:max-w-[360px]">
+                <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-3 py-2.5"><div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-faint)]">考试类型</div><div className="mt-1 truncate text-sm font-semibold text-[var(--text)]">{loadingProfile ? "--" : studyPlan?.exam_type || "IELTS"}</div></div>
+                <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-3 py-2.5"><div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-faint)]">账户类型</div><div className="mt-1 truncate text-sm font-semibold text-[var(--primary)]">{loadingProfile ? "--" : accountLabel}</div></div>
               </div>
             </div>
 

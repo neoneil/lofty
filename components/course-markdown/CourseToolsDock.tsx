@@ -29,7 +29,7 @@ export default function CourseToolsDock({ showGradientTool = false }: { showGrad
   }, [activeTool]);
 
   return (
-    <div ref={dockRef} className={showDock ? "fixed bottom-4 right-3 z-50 flex flex-col gap-2 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2" : undefined}>
+    <div ref={dockRef} className={showDock ? "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-3 z-50 flex flex-col gap-2 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2" : undefined}>
       <CourseLanguageTools expanded={activeTool === "language"} showCollapsed={showDock} onExpandedChange={(expanded) => setActiveTool(expanded ? "language" : null)} />
       <CourseTextStyleToolbar expanded={activeTool === "text-style"} showCollapsed={showDock} showSelectionPopover={showGradientTool} onExpandedChange={(expanded) => setActiveTool(expanded ? "text-style" : null)} />
       {showGradientTool ? <CourseGradientTools expanded={activeTool === "gradient"} showCollapsed={showDock} onExpandedChange={(expanded) => setActiveTool(expanded ? "gradient" : null)} /> : null}

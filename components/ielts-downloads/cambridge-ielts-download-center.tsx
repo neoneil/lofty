@@ -42,11 +42,11 @@ export function CambridgeIeltsDownloadCenter({ books }: { books: CambridgeIeltsD
           <div className="p-6 sm:p-8">
             <Badge variant="default">Cambridge IELTS</Badge>
             <h1 className="mt-5 text-3xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl">剑桥雅思下载</h1>
-            <p className="mt-4 max-w-3xl text-sm leading-7 text-[var(--text-soft)] sm:text-base">登录学生可下载剑桥雅思 04-21 PDF版本与听力音频，按 Test 和 Part 拆分下载，后续资料等待补齐。</p>
+            <p className="mt-4 max-w-3xl text-sm leading-7 text-[var(--text-soft)] sm:text-base">付费学员、VIP 学员与管理员可下载剑桥雅思 04-21 PDF 和现有听力音频。每次打开文件都会重新验证当前账户权限。</p>
             <div className="mt-6 flex flex-wrap gap-2">
               <Badge variant="secondary">截至2026年， 剑桥雅思04-21</Badge>
               <Badge variant="success">听力音频 剑桥雅思16-21</Badge>
-              <Badge variant="danger">内部学生可下载</Badge>
+              <Badge variant="danger">受保护会员下载</Badge>
             </div>
           </div>
           <div className="border-t border-[var(--border)] bg-[var(--bg-soft)] p-6 sm:p-8 lg:border-l lg:border-t-0">
@@ -66,7 +66,7 @@ export function CambridgeIeltsDownloadCenter({ books }: { books: CambridgeIeltsD
             </div>
             <div className="mt-4 flex items-start gap-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] p-4 text-sm leading-6 text-[var(--text-soft)]">
               <LockKeyhole className="mt-0.5 shrink-0 text-[var(--primary)]" size={17} />
-              <span>只有登录的内部学生可下载</span>
+              <span>下载链接仅对当前付费学员、VIP 学员或管理员短时有效</span>
             </div>
           </div>
         </div>

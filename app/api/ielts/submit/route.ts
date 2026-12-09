@@ -5,6 +5,7 @@ import { buildIeltsSubmitResult, type IeltsScoringModule } from "@/lib/ielts/ans
 import { getIeltsMarkdownBookPracticeData } from "@/lib/ielts/markdown-practice";
 import { buildOfficialAnswerMap } from "@/lib/ielts/official-answers";
 import { recordQuestionOutcome } from "@/lib/pte/record-question-outcome";
+import { shouldPersistPractice } from "@/lib/access/practice-persistence";
 
 const EXAM_TYPE = "IELTS";
 const TOTAL_IELTS_QUESTIONS = 40;
@@ -62,6 +63,10 @@ export async function POST(req: Request) {
     const accuracy = Math.round((result.correctCount / result.totalQuestions) * 1000) / 10;
     const isPerfect = result.correctCount === result.totalQuestions;
     const questionDuration = Math.max(1, Math.floor(durationSeconds / TOTAL_IELTS_QUESTIONS));
+
+    if (!await shouldPersistPractice(auth.user.id, auth.user.email ?? null)) {
+      return NextResponse.json({ ok: true, attemptId: null, localOnly: true, result: { correctCount: result.correctCount, totalQuestions: result.totalQuestions, bandScore: result.bandScore, accuracy, durationSeconds } });
+    }
 
     const { data: attempt, error: attemptError } = await auth.supabase
       .from("student_attempts")

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { recordQuestionOutcome } from "@/lib/pte/record-question-outcome";
+import { shouldPersistPractice } from "@/lib/access/practice-persistence";
 
 const EXAM_TYPE = "PTE";
 const MODULE_TYPE = "HIW";
@@ -95,6 +96,10 @@ export async function POST(req: Request) {
       correctWords,
       incorrectWords: question.incorrect_words_json ?? [],
     });
+
+    if (!await shouldPersistPractice(user.id, user.email ?? null)) {
+      return NextResponse.json({ ok: true, attemptId: null, localOnly: true, submittedAt: nowIso, savedAnswer: userAnswer, score, total, accuracy, isCorrect, message: isCorrect ? "全部选对" : "已提交，请查看错选和漏选。" });
+    }
 
     const { data: attempt, error: attemptError } = await supabase
       .from("student_attempts")

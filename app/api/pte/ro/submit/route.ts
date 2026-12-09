@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
 import { recordQuestionOutcome } from "@/lib/pte/record-question-outcome";
+import { shouldPersistPractice } from "@/lib/access/practice-persistence";
 
 const EXAM_TYPE = "PTE";
 const MODULE_TYPE = "RO";
@@ -54,6 +55,10 @@ export async function POST(req: Request) {
     const nowIso = new Date().toISOString();
     const startedAtIso = new Date(startedAt).toISOString();
     const durationSeconds = Math.max(1, Math.floor((Date.now() - startedAt) / 1000));
+
+    if (!await shouldPersistPractice(user.id, user.email ?? null)) {
+      return NextResponse.json({ ok: true, attemptId: null, localOnly: true, isCorrect, score: correctCount, totalSentences, accuracy, durationSeconds });
+    }
 
     const { data: attempt, error: attemptError } = await supabase
       .from("student_attempts")

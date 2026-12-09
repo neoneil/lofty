@@ -39,8 +39,8 @@ function createLineItem(pkg: (typeof AI_ACCESS_PACKAGES)[number], productScope: 
       currency: "aud",
       unit_amount: pkg.amountAudCents,
       product_data: {
-        name: `${scopeConfig?.label ?? productScope.toUpperCase()} ${pkg.days} 天权限`,
-        description: "LoftyPTE AI 学习助手一次性时间包",
+        name: `Lofty AI 学习会员 ${pkg.days} 天`,
+        description: `适用于账户当前的 ${scopeConfig?.label ?? productScope.toUpperCase()} 考试方向`,
         metadata: {
           product_scope: productScope,
           package_code: pkg.code,
@@ -63,20 +63,25 @@ function getPublicCheckoutError(result: Exclude<CheckoutBuildResult, { ok: true 
 
 async function buildCheckoutSession(req: Request, context: ServerUserContext, packageCode: string, rawProductScope: string | null | undefined): Promise<CheckoutBuildResult> {
   const pkg = getAiAccessPackage(packageCode);
-  const productScope = normalizeAiAccessProductScope(rawProductScope);
 
   if (!pkg) {
     return { ok: false, status: 400, message: "请选择有效的 AI 时间包。" };
-  }
-
-  if (!productScope) {
-    return { ok: false, status: 400, message: "请选择 IELTS AI 或 PTE AI。" };
   }
 
   const stripe = getStripeClient();
   const adminSupabase = createAdminClient();
   const origin = getAppOrigin(req);
   const userEmail = context.user.email ?? undefined;
+
+  const { data: profile, error: examTypeError } = await adminSupabase
+    .from("profiles")
+    .select("exam_type")
+    .eq("id", context.user.id)
+    .maybeSingle();
+  if (examTypeError) {
+    return { ok: false, status: 500, message: "读取考试方向失败，请稍后再试。" };
+  }
+  const productScope = normalizeAiAccessProductScope(profile?.exam_type) ?? normalizeAiAccessProductScope(rawProductScope) ?? "ielts";
 
   const { data: billingProfile, error: profileLoadError } = await adminSupabase
     .from("user_billing_profiles")

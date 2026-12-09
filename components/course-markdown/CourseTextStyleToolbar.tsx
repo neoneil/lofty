@@ -180,7 +180,7 @@ export default function CourseTextStyleToolbar({ expanded, showCollapsed, showSe
   }
 
   return (
-    <div ref={toolbarRef} className="fixed bottom-4 right-3 z-50 w-[calc(100vw-1.5rem)] max-w-[320px] rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-4 shadow-[var(--shadow-lg)] sm:bottom-auto sm:top-1/2 sm:w-[300px] sm:-translate-y-1/2">
+    <div ref={toolbarRef} className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-3 z-50 w-[calc(100vw-1.5rem)] max-w-[320px] rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-4 shadow-[var(--shadow-lg)] sm:bottom-auto sm:top-1/2 sm:w-[300px] sm:-translate-y-1/2">
       <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
         <div><div className="text-sm font-semibold text-[var(--text)]">选区样式</div><p className="mt-0.5 text-xs text-[var(--text-faint)]">选中文字后应用，离开页面即清除</p></div>
         <button type="button" onClick={() => onExpandedChange(false)} className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-soft)] transition hover:bg-[var(--bg-soft)] hover:text-[var(--text)]" aria-label="折叠文字样式工具栏" title="折叠"><PanelRightClose size={17} /></button>

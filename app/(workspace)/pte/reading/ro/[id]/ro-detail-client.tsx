@@ -305,7 +305,7 @@ export default function RoDetailClient({ question, attempts }: Props) {
     <section className="mt-8 space-y-8">
       {/* Navigation */}
 
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <Tag tone="theme">RO {questionNumber}</Tag>
 

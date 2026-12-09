@@ -54,19 +54,14 @@ export async function GET(request: NextRequest) {
   const { supabase, user } = context;
   const includeAvatars = request.nextUrl.searchParams.get("includeAvatars") === "1";
 
-  const [{ data: profile, error: profileError }, { data: studyPlan, error: studyPlanError }, { data: aiProductAccess, error: aiProductAccessError }, avatars] = await Promise.all([
+  const [{ data: profile, error: profileError }, { data: aiProductAccess, error: aiProductAccessError }, avatars] = await Promise.all([
     supabase.from("profiles").select("full_name, email, avatar_url, role, selective_access, is_my_student, exam_type").eq("id", user.id).maybeSingle(),
-    supabase.from("study_plans").select("overall_target, exam_deadline").eq("user_id", user.id).maybeSingle(),
     supabase.from("ai_user_product_limits").select("product_scope, is_unlimited, unlimited_until").eq("user_id", user.id).in("product_scope", ["ielts", "pte"]),
     includeAvatars ? listAvatarOptions(supabase) : Promise.resolve([]),
   ]);
 
   if (profileError) {
     return NextResponse.json({ ok: false, message: profileError.message }, { status: 400 });
-  }
-
-  if (studyPlanError) {
-    console.error("Profile study plan summary query failed:", studyPlanError);
   }
 
   if (aiProductAccessError) {
@@ -92,7 +87,7 @@ export async function GET(request: NextRequest) {
       selective_access: false,
       is_my_student: false,
     },
-    studyPlan: studyPlan ? { ...studyPlan, exam_type: profileExamType } : profileExamType ? { exam_type: profileExamType, overall_target: null, exam_deadline: null } : null,
+    studyPlan: { exam_type: profileExamType, overall_target: null, exam_deadline: null },
     aiProductAccess: aiProductAccess ?? [],
     avatars,
   });

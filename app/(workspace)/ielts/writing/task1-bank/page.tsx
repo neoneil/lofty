@@ -3,11 +3,14 @@ import Task1BankClient from "@/components/ielts-writing/task1-bank-client";
 import { getAdminAccess } from "@/lib/auth/admin-access";
 import { requireUser } from "@/lib/auth/require-user";
 import { getIeltsWritingTask1Bank } from "@/lib/ielts/writing-task1-bank";
+import { getStudentAccess } from "@/lib/access/student-access";
 
 export default async function IeltsWritingTask1BankPage() {
   const userContext = await requireUser("/ielts/writing/task1-bank");
+  const access = await getStudentAccess(userContext.user.id, userContext.user.email ?? null);
   const isAdmin = await getAdminAccess(userContext);
-  const bank = await getIeltsWritingTask1Bank();
+  const fullBank = await getIeltsWritingTask1Bank();
+  const bank = access.accountType === "ordinary" ? { ...fullBank, items: fullBank.items.filter((item) => item.bookNumber === 21 && item.testNumber === 1).slice(0, 1) } : fullBank;
   const books = new Set(bank.items.map((item) => item.bookNumber));
 
   return (

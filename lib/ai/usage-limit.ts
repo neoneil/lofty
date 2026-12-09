@@ -11,7 +11,8 @@ export type AiProductScope = ProfileExamType;
 export type AiUsageLimitCode =
   | "AI_LIMIT_RECORD_NOT_FOUND"
   | "AI_DAILY_LIMIT_REACHED"
-  | "AI_MONTHLY_LIMIT_REACHED";
+  | "AI_MONTHLY_LIMIT_REACHED"
+  | "AI_EXAM_ACCESS_DENIED";
 
 export type AiUsageLimitResult =
   | {
@@ -145,7 +146,7 @@ function getUsageWindows() {
   };
 }
 
-async function countSuccessfulUsage(userId: string, productScope: AiProductScope | null = null) {
+async function countSuccessfulUsage(userId: string, productScope?: AiProductScope | null) {
   const supabase = createAdminClient();
   const { todayStart, monthStart } = getUsageWindows();
   const todayQuery = supabase
@@ -164,7 +165,7 @@ async function countSuccessfulUsage(userId: string, productScope: AiProductScope
   if (productScope) {
     todayQuery.eq("product_scope", productScope);
     monthQuery.eq("product_scope", productScope);
-  } else {
+  } else if (productScope === null) {
     todayQuery.is("product_scope", null);
     monthQuery.is("product_scope", null);
   }
@@ -186,7 +187,7 @@ export async function checkAiUsageLimit(userId: string, feature: string, product
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("role, email, is_my_student")
+    .select("role, email, is_my_student, exam_type")
     .eq("id", userId)
     .maybeSingle();
 
@@ -209,30 +210,17 @@ export async function checkAiUsageLimit(userId: string, feature: string, product
     };
   }
 
-  const limitQuery = resolvedProductScope
-    ? supabase
-      .from("ai_user_product_limits")
-      .select("daily_limit, monthly_limit, is_unlimited, unlimited_until")
-      .eq("user_id", userId)
-      .eq("product_scope", resolvedProductScope)
-      .maybeSingle()
-    : supabase
-      .from("ai_user_limits")
-      .select("daily_limit, monthly_limit, is_unlimited, unlimited_until")
-      .eq("user_id", userId)
-      .maybeSingle();
-  const { data: limit, error } = await limitQuery;
-
-  if (error || !limit) {
+  const profileExamType = normalizeProfileExamType(profile?.exam_type) ?? "ielts";
+  if (resolvedProductScope && resolvedProductScope !== profileExamType) {
     return {
       allowed: false,
-      code: "AI_LIMIT_RECORD_NOT_FOUND",
-      message: "AI usage limit record was not found for this user.",
+      code: "AI_EXAM_ACCESS_DENIED",
+      message: "当前账户不能使用另一考试方向的 AI 功能。",
       userId,
       feature,
       todayUsed: 0,
       monthUsed: 0,
-      dailyLimit: null,
+      dailyLimit: FREE_AI_DAILY_LIMIT,
       monthlyLimit: null,
       isUnlimited: false,
       unlimitedUntil: null,
@@ -240,19 +228,19 @@ export async function checkAiUsageLimit(userId: string, feature: string, product
     };
   }
 
-  const unlimitedUntil = limit.unlimited_until ? new Date(limit.unlimited_until) : null;
-  const unlimitedExpired = Boolean(limit.is_unlimited && unlimitedUntil && unlimitedUntil.getTime() <= Date.now());
-  const unlimitedActive = limit.is_unlimited && !unlimitedExpired;
+  const { data: productLimits, error } = await supabase
+    .from("ai_user_product_limits")
+    .select("product_scope, daily_limit, monthly_limit, is_unlimited, unlimited_until")
+    .eq("user_id", userId);
+  if (error) console.error("Failed to load unified AI access:", error.message);
 
-  if (unlimitedExpired) {
-    const expiryQuery = resolvedProductScope
-      ? supabase.from("ai_user_product_limits").update({ is_unlimited: false, unlimited_until: null }).eq("user_id", userId).eq("product_scope", resolvedProductScope)
-      : supabase.from("ai_user_limits").update({ is_unlimited: false, unlimited_until: null }).eq("user_id", userId);
-    const { error: expiryError } = await expiryQuery;
-    if (expiryError) console.error("Failed to clear expired unlimited AI access:", expiryError.message);
-  }
+  const limits = productLimits ?? [];
+  const now = Date.now();
+  const activePaidLimit = limits
+    .filter((item) => item.is_unlimited && (!item.unlimited_until || new Date(item.unlimited_until).getTime() > now))
+    .sort((a, b) => new Date(b.unlimited_until ?? "9999-12-31").getTime() - new Date(a.unlimited_until ?? "9999-12-31").getTime())[0] ?? null;
 
-  if (unlimitedActive) {
+  if (activePaidLimit) {
     return {
       allowed: true,
       userId,
@@ -260,16 +248,15 @@ export async function checkAiUsageLimit(userId: string, feature: string, product
       isUnlimited: true,
       todayUsed: 0,
       monthUsed: 0,
-      dailyLimit: limit.daily_limit,
-      monthlyLimit: limit.monthly_limit,
-      unlimitedUntil: limit.unlimited_until,
+      dailyLimit: activePaidLimit.daily_limit,
+      monthlyLimit: activePaidLimit.monthly_limit,
+      unlimitedUntil: activePaidLimit.unlimited_until,
       productScope: resolvedProductScope,
     };
   }
 
-  const { todayUsed, monthUsed } = await countSuccessfulUsage(userId, resolvedProductScope);
-
-  const effectiveDailyLimit = resolvedProductScope ? FREE_AI_DAILY_LIMIT : Math.min(Number(limit.daily_limit ?? FREE_AI_DAILY_LIMIT), FREE_AI_DAILY_LIMIT);
+  const { todayUsed, monthUsed } = await countSuccessfulUsage(userId);
+  const effectiveDailyLimit = FREE_AI_DAILY_LIMIT;
 
   if (todayUsed >= effectiveDailyLimit) {
     return {
@@ -281,7 +268,7 @@ export async function checkAiUsageLimit(userId: string, feature: string, product
       todayUsed,
       monthUsed,
       dailyLimit: effectiveDailyLimit,
-      monthlyLimit: limit.monthly_limit,
+      monthlyLimit: null,
       isUnlimited: false,
       unlimitedUntil: null,
       productScope: resolvedProductScope,
@@ -296,7 +283,7 @@ export async function checkAiUsageLimit(userId: string, feature: string, product
     todayUsed,
     monthUsed,
     dailyLimit: effectiveDailyLimit,
-    monthlyLimit: limit.monthly_limit,
+    monthlyLimit: 0,
     unlimitedUntil: null,
     productScope: resolvedProductScope,
   };
@@ -317,6 +304,17 @@ export async function reserveAiUsage(userId: string, feature: string, productSco
       productScope: preflight.productScope ?? null,
     });
     return preflight;
+  }
+
+  if (resolvedProductScope) {
+    await supabase.from("ai_user_product_limits").upsert({
+      user_id: userId,
+      product_scope: resolvedProductScope,
+      daily_limit: FREE_AI_DAILY_LIMIT,
+      monthly_limit: 1000000,
+      is_unlimited: false,
+      unlimited_until: null,
+    }, { onConflict: "user_id,product_scope", ignoreDuplicates: true });
   }
 
   const rpcName = resolvedProductScope ? "reserve_ai_product_usage" : "reserve_ai_usage";

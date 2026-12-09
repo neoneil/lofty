@@ -126,14 +126,14 @@ export default function SearchModal({
 
       <div
         className="
-          absolute left-1/2 top-24
-          w-full max-w-2xl
-          -translate-x-1/2
+          absolute left-3 right-3 top-16
+          w-auto max-w-2xl
           rounded
           border border-white/10
           bg-zinc-900
           shadow-2xl
           overflow-hidden
+          sm:left-1/2 sm:right-auto sm:top-24 sm:w-[calc(100vw_-_2rem)] sm:-translate-x-1/2
         "
       >
 

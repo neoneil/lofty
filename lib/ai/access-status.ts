@@ -1,3 +1,4 @@
+import { ACCOUNT_TYPE_LABELS, getLatestAccessExpiry, resolveAccountType } from "@/lib/access/account-type";
 import { normalizeAiAccessProductScope, type AiAccessProductScope } from "@/lib/billing/ai-access-packages";
 
 export type AiAccessStatusItem = {
@@ -11,6 +12,7 @@ export type AiAccessStatusItem = {
 
 export type AiAccessDisplayOptions = {
   role?: string | null;
+  email?: string | null;
   isMyStudent?: boolean | null;
   productAccess?: AiAccessStatusItem[] | null;
 };
@@ -59,33 +61,37 @@ export function getActiveAiAccess(productAccess: AiAccessStatusItem[] | null | u
 }
 
 export function getAccountStatusLabel({ role, isMyStudent, productAccess }: AiAccessDisplayOptions) {
-  if (role === "admin") return "Admin 管理员";
-  if (role === "editor") return "Editor";
-  if (isMyStudent) return "内部会员";
-
-  const activeAccess = getActiveAiAccess(productAccess);
-  if (activeAccess.length === 1) return `${activeAccess[0].label} 会员`;
-  if (activeAccess.length > 1) return "AI 付费会员";
-
-  return "普通用户";
+  const rows = productAccess ?? [];
+  const accountType = resolveAccountType({
+    isAdmin: role === "admin" || role === "editor",
+    isVip: Boolean(isMyStudent),
+    productAccess: rows.map((item) => ({
+      product_scope: item.productScope ?? item.product_scope,
+      is_unlimited: item.isUnlimited ?? item.is_unlimited,
+      unlimited_until: item.unlimitedUntil ?? item.unlimited_until,
+    })),
+  });
+  return ACCOUNT_TYPE_LABELS[accountType];
 }
 
-export function getAiAccessSummaryLabel({ isMyStudent, productAccess }: AiAccessDisplayOptions) {
-  if (isMyStudent) return "AI 权限永久有效";
+export function getAiAccessSummaryLabel({ role, isMyStudent, productAccess }: AiAccessDisplayOptions) {
+  if (role === "admin" || role === "editor") return "全部功能开放";
+  if (isMyStudent) return "VIP 权限有效";
 
   const activeAccess = getActiveAiAccess(productAccess);
-  if (activeAccess.length === 0) return "暂未开通 AI 权限";
+  if (activeAccess.length === 0) return "每日 3 次 AI 体验";
 
-  return activeAccess
-    .map((item) => item.unlimitedUntil ? `${item.label} 有效期至 ${formatAiAccessDate(item.unlimitedUntil)}` : `${item.label} 永久有效`)
-    .join(" · ");
+  const expiry = getLatestAccessExpiry(activeAccess.map((item) => ({ is_unlimited: true, unlimited_until: item.unlimitedUntil })));
+  return expiry ? `有效期至 ${formatAiAccessDate(expiry)}` : "会员权限有效";
 }
 
-export function getAiAccessDetailLabels({ isMyStudent, productAccess }: AiAccessDisplayOptions) {
-  if (isMyStudent) return ["内部学生 AI 权限永久有效"];
+export function getAiAccessDetailLabels({ role, isMyStudent, productAccess }: AiAccessDisplayOptions) {
+  if (role === "admin" || role === "editor") return ["小马哥账户：全部功能开放"];
+  if (isMyStudent) return ["VIP 学员：AI、课程与模考开放"];
 
   const activeAccess = getActiveAiAccess(productAccess);
-  if (activeAccess.length === 0) return ["暂未开通 IELTS AI 或 PTE AI 权限"];
+  if (activeAccess.length === 0) return ["普通学员：每日 3 次 AI 体验"];
 
-  return activeAccess.map((item) => item.unlimitedUntil ? `${item.label}：有效期至 ${formatAiAccessDate(item.unlimitedUntil)}` : `${item.label}：永久有效`);
+  const expiry = getLatestAccessExpiry(activeAccess.map((item) => ({ is_unlimited: true, unlimited_until: item.unlimitedUntil })));
+  return [expiry ? `统一会员有效期至 ${formatAiAccessDate(expiry)}` : "统一会员权限有效"];
 }

@@ -125,7 +125,7 @@ export default function CourseLanguageTools({ expanded, showCollapsed, onExpande
   }
 
   return (
-    <div className="fixed bottom-4 right-3 z-50 max-h-[82vh] w-[calc(100vw-1.5rem)] max-w-[380px] overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-4 shadow-[var(--shadow-lg)] sm:bottom-auto sm:top-1/2 sm:w-[360px] sm:-translate-y-1/2">
+    <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-3 z-50 max-h-[82vh] w-[calc(100vw-1.5rem)] max-w-[380px] overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-4 shadow-[var(--shadow-lg)] sm:bottom-auto sm:top-1/2 sm:w-[360px] sm:-translate-y-1/2">
       <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-3">
         <div><div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]"><Languages size={17} className="text-[var(--primary)]" />语言学习工具</div><p className="mt-1 text-xs text-[var(--text-faint)]">查词、近义词辨析与双向翻译</p></div>
         <button type="button" onClick={() => onExpandedChange(false)} className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-soft)] transition hover:bg-[var(--bg-soft)] hover:text-[var(--text)]" aria-label="折叠语言学习工具" title="折叠"><PanelRightClose size={17} /></button>

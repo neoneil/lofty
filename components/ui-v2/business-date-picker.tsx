@@ -112,7 +112,7 @@ export function BusinessDatePicker({ value, onChange, min, placeholder = "选择
       </button>
 
       {open ? (
-        <div className="absolute left-0 top-[calc(100%+10px)] z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] shadow-[0_24px_70px_color-mix(in_srgb,var(--text)_18%,transparent)]">
+        <div className="absolute left-0 top-[calc(100%+10px)] z-50 w-[min(22rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] shadow-[0_24px_70px_color-mix(in_srgb,var(--text)_18%,transparent)] max-[420px]:left-auto max-[420px]:right-0">
           <div className="border-b border-[var(--border)] bg-[var(--bg-soft)] p-4">
             <div className="flex items-center justify-between gap-3">
               <div>

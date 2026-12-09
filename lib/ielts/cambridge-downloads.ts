@@ -1,5 +1,3 @@
-import { normalizePublicStorageUrl } from "@/lib/storage/public-url";
-
 export type CambridgeIeltsAudioPart = {
   partNumber: number;
   label: string;
@@ -68,8 +66,6 @@ type CambridgeAssetRow = {
 
 const CAMBRIDGE_BOOK_NUMBERS = Array.from({ length: 18 }, (_, index) => 21 - index);
 const AUDIO_BOOK_NUMBERS = new Set([21, 20, 19, 18, 17, 16]);
-const PDF_PREFIX = "cambridge_ielts";
-const PUBLIC_R2_BASE_URL = (process.env.NEXT_PUBLIC_CLOUDFLARE_R2_PUBLIC_URL || "https://pub-b96989cc617f460facb9c254b7d2c5db.r2.dev").replace(/\/+$/, "");
 
 async function runQuery<T>(query: QueryResult<T>) {
   const { data, error } = await query;
@@ -86,7 +82,7 @@ function getPdfFileName(bookNumber: number) {
 }
 
 function getPdfUrl(bookNumber: number) {
-  return `${PUBLIC_R2_BASE_URL}/${encodeURIComponent(`ielts/${PDF_PREFIX}/${getPdfFileName(bookNumber)}`)}`;
+  return `/api/downloads/ielts?kind=book&book=${bookNumber}&mode=download`;
 }
 
 function getNumber(value: unknown) {
@@ -97,8 +93,8 @@ function getAssetBytes(asset: CambridgeAssetRow) {
   return getNumber(asset.metadata?.bytes);
 }
 
-function assetUrl(asset: CambridgeAssetRow) {
-  return normalizePublicStorageUrl(asset.public_url || asset.storage_path, asset.bucket || "ielts");
+function protectedAudioUrl(asset: CambridgeAssetRow) {
+  return `/api/downloads/ielts?kind=audio&asset=${encodeURIComponent(asset.id)}&mode=download`;
 }
 
 function isListeningAudioAsset(asset: CambridgeAssetRow) {
@@ -136,7 +132,7 @@ function buildAudioTests(bookNumber: number, tests: CambridgeTestRow[], assets: 
           return {
             partNumber,
             label: `Test ${test.test_number} Part ${partNumber}`,
-            url: asset ? assetUrl(asset) : null,
+            url: asset ? protectedAudioUrl(asset) : null,
             fileName: asset ? `Cambridge-IELTS-${displayBookNumber(bookNumber)}-Test-${test.test_number}-Part-${partNumber}.mp3` : null,
             sizeBytes: asset ? getAssetBytes(asset) : null,
           };

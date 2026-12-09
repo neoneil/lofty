@@ -413,7 +413,7 @@ export function IeltsReadingExamClient({ data, selectedTestNumber, isAdmin = fal
         </div>
       </main>
 
-      <footer className="sticky bottom-0 z-30 border-t border-[var(--border)] bg-[var(--card)]/95 px-3 py-3 shadow-[var(--shadow-lg)] backdrop-blur">
+      <footer className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 border-t border-[var(--border)] bg-[var(--card)]/95 px-3 py-3 shadow-[var(--shadow-lg)] backdrop-blur md:bottom-0">
         <div className="flex gap-2 overflow-x-auto pb-0.5">
           {parts.map((part, index) => <PartNavigator key={part.section.id} part={part} active={index === activePartIndex} answers={answers} onPartClick={() => scrollToPart(index)} onQuestionClick={scrollToQuestion} />)}
         </div>
@@ -864,12 +864,13 @@ const ReadingAnswerHtml = memo(function ReadingAnswerHtml({ html, answers, optio
     if (!number || options.length === 0) return;
 
     const rect = button.getBoundingClientRect();
+    const width = Math.min(Math.max(220, rect.width), window.innerWidth - 24);
     setOpenSelect((current) => current?.number === number ? null : {
       number,
       options,
       top: rect.bottom + 6,
-      left: rect.left,
-      width: Math.max(220, rect.width),
+      left: Math.min(Math.max(12, rect.left), window.innerWidth - width - 12),
+      width,
     });
   }
 
@@ -888,7 +889,7 @@ const ReadingAnswerHtml = memo(function ReadingAnswerHtml({ html, answers, optio
     <>
       <div
         ref={containerRef}
-        className="reading-rich-text max-w-none text-[15px] leading-8 text-[var(--text)] antialiased [&_*]:!text-[var(--text)] [&_a]:!text-[var(--primary)] [&_button[data-answer-select='true']]:!text-[var(--text)] [&_figure.table]:!mx-auto [&_figure.table]:!my-5 [&_figure.table]:!w-4/5 [&_figure.table]:!max-w-[80%] [&_img]:my-4 [&_img]:max-w-full [&_img]:rounded-[var(--radius-md)] [&_input[data-question-number]]:!min-w-16 [&_input[data-question-number]]:!pointer-events-auto [&_input[data-question-number]]:!select-text [&_li]:my-1.5 [&_p]:my-3 [&_strong]:font-semibold [&_table]:!mx-auto [&_table]:!my-5 [&_table]:!w-full [&_table]:!table-fixed [&_table]:!border-collapse [&_table]:!border [&_table]:!border-[var(--border)] [&_td]:!border [&_td]:!border-[var(--border)] [&_td]:!p-3 [&_td]:!align-middle [&_th]:!border [&_th]:!border-[var(--border)] [&_th]:!bg-[var(--bg-soft)] [&_th]:!p-3 [&_th]:!text-left [&_th]:!font-semibold"
+        className="reading-rich-text max-w-none overflow-x-auto text-[15px] leading-8 text-[var(--text)] antialiased [&_*]:!text-[var(--text)] [&_a]:!text-[var(--primary)] [&_button[data-answer-select='true']]:!text-[var(--text)] [&_figure.table]:!mx-auto [&_figure.table]:!my-5 [&_figure.table]:!w-full [&_figure.table]:!max-w-full [&_figure.table]:!overflow-x-auto md:[&_figure.table]:!w-4/5 md:[&_figure.table]:!max-w-[80%] [&_img]:my-4 [&_img]:max-w-full [&_img]:rounded-[var(--radius-md)] [&_input[data-question-number]]:!min-w-16 [&_input[data-question-number]]:!pointer-events-auto [&_input[data-question-number]]:!select-text [&_li]:my-1.5 [&_p]:my-3 [&_strong]:font-semibold [&_table]:!mx-auto [&_table]:!my-5 [&_table]:!w-full [&_table]:!min-w-[32rem] [&_table]:!table-fixed [&_table]:!border-collapse [&_table]:!border [&_table]:!border-[var(--border)] [&_td]:!border [&_td]:!border-[var(--border)] [&_td]:!p-3 [&_td]:!align-middle [&_th]:!border [&_th]:!border-[var(--border)] [&_th]:!bg-[var(--bg-soft)] [&_th]:!p-3 [&_th]:!text-left [&_th]:!font-semibold md:[&_table]:!min-w-0"
         onPointerDown={keepAnswerControlEventInside}
         onMouseDown={keepAnswerControlEventInside}
         onTouchStart={keepAnswerControlEventInside}
@@ -960,7 +961,7 @@ function SelectionFormatButton({ label, onClick, disabled = false, children }: {
 
 function NotesDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <aside data-notes-drawer className={cn("fixed bottom-0 right-0 top-0 z-50 flex w-[min(28rem,88vw)] flex-col border-l border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-lg)] transition-transform duration-300 ease-out sm:top-0", open ? "translate-x-0" : "pointer-events-none translate-x-full")}>
+    <aside data-notes-drawer className={cn("fixed bottom-0 right-0 top-0 z-[70] flex w-[min(28rem,92vw)] flex-col border-l border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-lg)] transition-transform duration-300 ease-out sm:w-[min(28rem,88vw)]", open ? "translate-x-0" : "pointer-events-none translate-x-full")}>
       <div className="flex items-center justify-between border-b border-[var(--border)] p-4">
         <div>
           <div className="flex items-center gap-2 text-base font-semibold text-[var(--text)]"><PanelRightOpen size={18} className="text-[var(--primary)]" />记笔记</div>
@@ -982,7 +983,7 @@ function TranslationDrawer({ open, title, translations, activeId, onClose }: { o
   }, [activeId, open]);
 
   return (
-    <aside className={cn("fixed bottom-[5.6rem] right-0 top-16 z-40 flex w-[min(50vw,46rem)] min-w-[min(100vw,24rem)] flex-col border-l border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-lg)] transition-transform duration-300 ease-out", open ? "translate-x-0" : "pointer-events-none translate-x-full")}>
+    <aside className={cn("fixed bottom-[5.6rem] right-0 top-16 z-40 flex w-full max-w-[46rem] flex-col border-l border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-lg)] transition-transform duration-300 ease-out sm:w-[min(50vw,46rem)] sm:min-w-96 md:bottom-0", open ? "translate-x-0" : "pointer-events-none translate-x-full")}>
       <div className="flex items-center justify-between border-b border-[var(--border)] p-4">
         <div>
           <div className="flex items-center gap-2 text-base font-semibold text-[var(--text)]"><Languages size={18} className="text-[var(--primary)]" />{title}</div>
@@ -1170,7 +1171,8 @@ function renderPlainTextTable(lines: string[], title?: string | null) {
     const normalizedRow = rowIndex === 0 && row.length === maxCols - 1 ? ["", ...row] : row;
     return Array.from({ length: maxCols }, (_, cellIndex) => normalizedRow[cellIndex] ?? "");
   });
-  const tableStyle = "width:80% !important;min-width:80% !important;max-width:80% !important;border-collapse:collapse;table-layout:fixed;margin:1.25rem auto;color:var(--text);";
+  const minimumWidth = maxCols >= 3 ? "34rem" : "26rem";
+  const tableStyle = `width:100% !important;min-width:${minimumWidth} !important;max-width:none !important;border-collapse:collapse;table-layout:fixed;margin:1.25rem auto;color:var(--text);`;
   const titleStyle = "border:1px solid var(--border);padding:0.9rem;text-align:center;font-size:1.35rem;font-weight:800;background:var(--card);color:var(--text);";
   const thStyle = "border:1px solid var(--border);padding:0.75rem;vertical-align:top;text-align:left;font-weight:700;background:var(--bg-soft);color:var(--text);line-height:1.65;";
   const tdStyle = "border:1px solid var(--border);padding:0.75rem;vertical-align:middle;color:var(--text);line-height:1.75;";

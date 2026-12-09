@@ -32,8 +32,8 @@ function chunkItems(items: IeltsListeningVocabularyItem[]) {
 
 function VocabularyTable({ items, scene }: { items: IeltsListeningVocabularyItem[]; scene: IeltsListeningVocabularyScene }) {
   return (
-    <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-sm)]">
-      <table className="w-full table-fixed border-collapse text-left">
+    <div className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-sm)]">
+      <table className="w-full min-w-[42rem] table-fixed border-collapse text-left">
         <colgroup>
           <col className="w-9" />
           <col />

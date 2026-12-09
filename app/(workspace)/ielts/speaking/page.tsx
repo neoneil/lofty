@@ -2,6 +2,7 @@ import IeltsModuleHero from "@/components/site/ielts-module-hero";
 import IELTSSubnav from "@/components/site/ielts-subnav";
 import SpeakingBrowser from "@/components/site/speaking-browser";
 import { requireUser } from "@/lib/auth/require-user";
+import { getStudentAccess } from "@/lib/access/student-access";
 
 type SpeakingPart1Question = {
   id: number;
@@ -37,7 +38,9 @@ type SpeakingPart2Topic = {
 };
 
 export default async function IeltsSpeakingPage() {
-  const { supabase } = await requireUser("/ielts/speaking");
+  const { supabase, user } = await requireUser("/ielts/speaking");
+  const access = await getStudentAccess(user.id, user.email ?? null);
+  const ordinary = access.accountType === "ordinary";
 
   const [part1Result, part2Result] = await Promise.all([
     supabase
@@ -46,7 +49,7 @@ export default async function IeltsSpeakingPage() {
       .select("id, topic_title, question_number, question_text")
       .order("topic_title", { ascending: true })
       .order("question_number", { ascending: true })
-      .limit(500),
+      .limit(ordinary ? 5 : 500),
 
     supabase
       .schema("ielts")
@@ -54,7 +57,7 @@ export default async function IeltsSpeakingPage() {
       .select("id, chinese_title, english_title, part2_question, cue_card_1, cue_card_2, cue_card_3, cue_card_4, part3_q1, part3_q2, part3_q3, part3_q4, part3_q5, part3_q6, part3_q7, part3_q8, part3_q9, part3_q10, category, difficulty, status, sort_order")
       .eq("status", "published")
       .order("sort_order", { ascending: true })
-      .limit(300),
+      .limit(ordinary ? 5 : 300),
   ]);
 
   const { data: part1Data, error: part1Error } = part1Result;
@@ -91,6 +94,8 @@ export default async function IeltsSpeakingPage() {
         <SpeakingBrowser
           part1Questions={part1Questions}
           part2Topics={part2Topics}
+          canExport={!ordinary}
+          showPart3={!ordinary}
         />
       )}
     </main>

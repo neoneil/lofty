@@ -6,6 +6,7 @@ import IELTSSubnav from "@/components/site/ielts-subnav";
 import WritingBrowser from "@/components/site/writing-browser";
 import { Badge } from "@/components/ui-v2/badge";
 import { requireUser } from "@/lib/auth/require-user";
+import { getStudentAccess } from "@/lib/access/student-access";
 
 type WritingTopic = {
   id: string;
@@ -21,7 +22,8 @@ type WritingTopic = {
 };
 
 export default async function IeltsWritingPage() {
-  const { supabase } = await requireUser("/ielts/writing");
+  const { supabase, user } = await requireUser("/ielts/writing");
+  const access = await getStudentAccess(user.id, user.email ?? null);
 
   const { data, error } = await supabase
     .schema("ielts")
@@ -30,7 +32,7 @@ export default async function IeltsWritingPage() {
     .order("year", { ascending: false })
     .order("month", { ascending: false })
     .order("day", { ascending: false })
-    .limit(300);
+    .limit(access.accountType === "ordinary" ? 10 : 300);
 
   const topics = (data ?? []) as WritingTopic[];
 

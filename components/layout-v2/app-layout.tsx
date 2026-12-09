@@ -7,8 +7,7 @@ import { Sidebar } from "@/components/layout-v2/sidebar/sidebar";
 import { SidebarTopbar } from "@/components/layout-v2/sidebar/topbar";
 import type { User } from "@supabase/supabase-js";
 import { Topbar } from "@/components/layout-v2/topbar/topbar";
-import { AchievementUnlockNotifier } from "@/components/achievements/achievement-unlock-notifier";
-import { AppActivityHeartbeat } from "@/components/activity/app-activity-heartbeat";
+import type { StudentAccountType } from "@/lib/access/account-type";
 import type { ProfileExamType } from "@/lib/profile/exam-type";
 
 type Props = {
@@ -16,6 +15,8 @@ type Props = {
   user: User | null;
   canAccessAdmin: boolean;
   examType: ProfileExamType | null;
+  accountType: StudentAccountType;
+  accessUntil: string | null;
 };
 
 export function AppLayout({
@@ -23,6 +24,8 @@ export function AppLayout({
   user,
   canAccessAdmin,
   examType,
+  accountType,
+  accessUntil,
 }: Props) {
   const searchParams = useSearchParams();
   const isCourseEmbed = searchParams.get("embed") === "course";
@@ -32,30 +35,27 @@ export function AppLayout({
   }
 
   return (
-    <div className="flex h-dvh min-h-0 flex-col bg-[var(--bg)] lg:flex-row">
+    <div className="flex h-dvh min-h-0 flex-col bg-[var(--bg)] md:flex-row">
 
-      <div className="lg:hidden">
-        <SidebarTopbar examType={examType} canAccessAdmin={canAccessAdmin} />
+      <div className="md:hidden">
+        <SidebarTopbar examType={examType ?? "ielts"} canAccessAdmin={canAccessAdmin} />
       </div>
 
-      <div className="hidden lg:block">
-        <Sidebar userId={user?.id ?? null} examType={examType} canAccessAdmin={canAccessAdmin} />
+      <div className="hidden md:block">
+        <Sidebar userId={user?.id ?? null} userEmail={user?.email ?? null} examType={examType ?? "ielts"} canAccessAdmin={canAccessAdmin} accountType={accountType} accessUntil={accessUntil} />
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
 
         <Topbar user={user} canAccessAdmin={canAccessAdmin} />
 
-        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto p-1 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-1">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-1">
 
           {children}
 
         </main>
 
       </div>
-
-      <AchievementUnlockNotifier userId={user?.id ?? null} />
-      <AppActivityHeartbeat enabled={Boolean(user?.id)} />
 
     </div>
   );

@@ -2,6 +2,7 @@ import { PendingNavigationLink as Link } from "@/components/navigation/pending-n
 import { ArrowLeft, ArrowRight, Headphones, Timer } from "lucide-react";
 
 import { IeltsTestEntryCard } from "@/components/ielts-practice/ielts-test-entry-card";
+import { IeltsListeningTapeScriptCard } from "@/components/ielts-listening/tapescript-card";
 import IeltsModuleHero from "@/components/site/ielts-module-hero";
 import IELTSSubnav from "@/components/site/ielts-subnav";
 import { Badge } from "@/components/ui-v2/badge";
@@ -11,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 const LISTENING_BOOKS = [21, 20, 19, 18, 17, 16] as const;
 
-export function IeltsListeningBookSelector() {
+export function IeltsListeningBookSelector({ canDownload }: { canDownload: boolean }) {
   return (
     <main className="container-main space-y-6 py-5 sm:py-7">
       <IELTSSubnav current="listening" />
@@ -29,6 +30,8 @@ export function IeltsListeningBookSelector() {
           </div>
         }
       />
+
+      <IeltsListeningTapeScriptCard canDownload={canDownload} />
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {LISTENING_BOOKS.map((bookNumber) => (

@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { PDFDocument, StandardFonts, rgb, degrees, PDFFont } from "pdf-lib";
 import { requireUser } from "@/lib/auth/require-user";
+import { getStudentAccess } from "@/lib/access/student-access";
 
 type SpeakingPart1Question = {
     id: number;
@@ -196,7 +197,9 @@ function addWatermarkAndFooter(
 export async function POST(req: NextRequest) {
     try {
         const payload = (await req.json()) as ExportPayload;
-        const { supabase } = await requireUser("/ielts/speaking");
+        const { supabase, user } = await requireUser("/ielts/speaking");
+        const access = await getStudentAccess(user.id, user.email ?? null);
+        if (access.accountType === "ordinary") return Response.json({ message: "下载功能需要 AI 会员权限。" }, { status: 403 });
 
         const pdfDoc = await PDFDocument.create();
         const font = await pdfDoc.embedFont(StandardFonts.Helvetica);

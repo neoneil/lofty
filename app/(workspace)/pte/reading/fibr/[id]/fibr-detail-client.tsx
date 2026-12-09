@@ -6,6 +6,7 @@ import Link from "next/link";
 
 import { useMemo, useState } from "react";
 import { usePteQuestionNavigation } from "@/lib/question-order-client";
+import { removeDuplicatedAnswerPrefix } from "@/lib/pte/inline-blank-text";
 
 import { ChevronLeft, RotateCcw } from "lucide-react";
 
@@ -83,7 +84,7 @@ function DraggableWord({
       style={{ touchAction: "none" }}
       {...listeners}
       {...attributes}
-      className={`inline-flex items-center justify-center gap-2 text-[15px] font-medium transition-colors duration-150 ${
+      className={`inline-flex max-w-[min(18rem,75vw)] items-center justify-center gap-2 whitespace-normal break-words text-center text-[15px] font-medium transition-colors duration-150 ${
         insideBlank
           ? isDragging
             ? "opacity-0 text-[var(--primary)]"
@@ -118,12 +119,12 @@ function BlankDropZone({
   const isWrong = submitted && value && value !== correctAnswer;
 
   return (
-    <span className="mx-1 inline-flex items-center gap-2 align-middle">
+    <span className="mx-1 inline-flex max-w-full flex-wrap items-center gap-2 align-middle">
       {/* Blank */}
 
       <span
         ref={setNodeRef}
-        className={`inline-flex h-[34px] min-w-[104px] items-center justify-center rounded-md border px-2 transition-colors duration-150 ${
+        className={`inline-flex min-h-[34px] min-w-[104px] max-w-full items-center justify-center rounded-md border px-2 py-1 transition-colors duration-150 ${
           isCorrect
             ? "border-[color:var(--success)]/40 bg-[var(--success-soft)]"
             : isWrong
@@ -322,7 +323,7 @@ function FibrDetailClient({ question, attempts }: Props) {
     <section className="mt-8 space-y-8">
       {/* Navigation */}
 
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <Tag tone="theme">FIB-R {questionNumber}</Tag>
 
@@ -354,9 +355,9 @@ function FibrDetailClient({ question, attempts }: Props) {
       >
         {/* Passage */}
 
-        <section className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-8 shadow-sm">
-          <div className="mx-auto max-w-[78%]">
-            <div className="text-[18px] leading-[2.9] tracking-[0.01em] text-[var(--text)]">
+        <section className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm sm:p-6 lg:p-8">
+          <div className="mx-auto w-full max-w-5xl">
+            <div className="break-words text-[16px] leading-[2.5] tracking-[0.01em] text-[var(--text)] sm:text-[18px] sm:leading-[2.9]">
               {parts.map((part, index) => {
                 const match = part.match(/\[\[blank_(\d+)\]\]/);
 
@@ -378,15 +379,15 @@ function FibrDetailClient({ question, attempts }: Props) {
                   );
                 }
 
-                const prevPart = parts[index - 1];
-
-                const shouldRemoveFirstWord =
-                  typeof prevPart === "string" &&
-                  /\[\[blank_\d+\]\]/.test(prevPart);
-
-                const cleanedPart = shouldRemoveFirstWord
-                  ? part.replace(/^\s*\S+/, "")
-                  : part;
+                const previousMatch = parts[index - 1]?.match(
+                  /\[\[blank_(\d+)\]\]/,
+                );
+                const previousBlank = previousMatch
+                  ? question.blanks_json.find(
+                      (blank) => blank.blank_index === Number(previousMatch[1]),
+                    )
+                  : undefined;
+                const cleanedPart = removeDuplicatedAnswerPrefix(part, previousBlank?.answer);
 
                 return (
                   <span key={index}>
@@ -400,7 +401,7 @@ function FibrDetailClient({ question, attempts }: Props) {
 
         {/* Word Pool */}
 
-        <section className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm">
+        <section className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm sm:p-6">
           <div className="mb-5 flex items-center justify-between">
             <div>
               <h3 className="text-lg font-semibold text-[var(--text)]">Word Pool</h3>
@@ -485,7 +486,7 @@ function FibrDetailClient({ question, attempts }: Props) {
 
       {/* Actions */}
 
-      <div className="flex items-center justify-center gap-3">
+      <div className="flex flex-wrap items-center justify-center gap-3">
         <Button variant="primary" onClick={handleSubmit} disabled={loading}>
           {loading ? "Submitting..." : "Check Answer"}
         </Button>

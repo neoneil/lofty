@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { usePteQuestionNavigation } from "@/lib/question-order-client";
+import { removeDuplicatedAnswerPrefix } from "@/lib/pte/inline-blank-text";
 
 import {
   ChevronLeft,
@@ -100,7 +101,7 @@ function InlineBlank({
               e.target.value,
             )
           }
-          className={`h-[42px] min-w-[150px] appearance-none rounded-sm border bg-[var(--card)] px-4 pr-10 text-[15px] font-medium shadow-sm outline-none transition-all ${
+          className={`h-[42px] w-[clamp(8rem,50vw,18rem)] max-w-full appearance-none rounded-sm border bg-[var(--card)] px-3 pr-9 text-[15px] font-medium shadow-sm outline-none transition-all ${
             isCorrect
               ? "border-[color:var(--success)]/40 bg-[var(--success-soft)] text-[var(--success)]"
               : isWrong
@@ -280,7 +281,7 @@ function FibrwDetailClient({
 
       {/* Navigation */}
 
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 
         <div className="flex flex-wrap items-center gap-2">
 
@@ -334,11 +335,11 @@ function FibrwDetailClient({
 
       {/* Passage */}
 
-      <section className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-8 shadow-sm">
+      <section className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm sm:p-6 lg:p-8">
 
-        <div className="mx-auto max-w-[78%]">
+        <div className="mx-auto w-full max-w-5xl">
 
-          <div className="text-[18px] leading-[2.9] tracking-[0.01em] text-[var(--text)]">
+          <div className="break-words text-[16px] leading-[2.5] tracking-[0.01em] text-[var(--text)] sm:text-[18px] sm:leading-[2.9]">
 
             {parts.map(
               (
@@ -403,9 +404,19 @@ function FibrwDetailClient({
 
                 }
 
+                const previousMatch = parts[index - 1]?.match(
+                  /\[\[blank_(\d+)\]\]/,
+                );
+                const previousBlank = previousMatch
+                  ? question.blanks_json.find(
+                      (candidate) => candidate.blank_index === Number(previousMatch[1]),
+                    )
+                  : undefined;
+                const cleanedPart = removeDuplicatedAnswerPrefix(part, previousBlank?.answer);
+
                 return (
                   <span key={index}>
-                    <DictionaryText text={part} />
+                    <DictionaryText text={cleanedPart} />
                   </span>
                 );
 
@@ -479,7 +490,7 @@ function FibrwDetailClient({
 
       {/* Actions */}
 
-      <div className="flex items-center justify-center gap-3">
+      <div className="flex flex-wrap items-center justify-center gap-3">
 
         <Button
           variant="primary"

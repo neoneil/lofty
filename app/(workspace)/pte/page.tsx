@@ -170,7 +170,7 @@ export default function PTEPage() {
 
           <CardContent className="p-6">
 
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 space-y-3">
 
               <div>
 
@@ -188,26 +188,28 @@ export default function PTEPage() {
 
               </div>
 
-              <div className="flex flex-wrap justify-end gap-2">
+              <div className="grid w-full grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:max-w-sm">
 
-                <Link href="/pte/info">
+                <Link href="/pte/info" className="block min-w-0">
 
                   <Button
                     variant="secondary"
                     size="sm"
+                    className="w-full"
                   >
 
-                    题型占比
+                    信息总览
 
                   </Button>
 
                 </Link>
 
-                <Link href="/pte-templates">
+                <Link href="/pte-templates" className="block min-w-0">
 
                   <Button
                     variant="secondary"
                     size="sm"
+                    className="w-full"
                   >
 
                     PTE 模板

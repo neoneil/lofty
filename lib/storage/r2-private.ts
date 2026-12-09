@@ -42,7 +42,13 @@ function getR2PrivateConfig() {
   };
 }
 
-export function createPrivateR2PresignedUrl({ method, key, expiresInSeconds = 900 }: { method: "GET" | "HEAD" | "PUT" | "DELETE"; key: string; expiresInSeconds?: number }) {
+export function createPrivateR2PresignedUrl({ method, key, expiresInSeconds = 900, responseContentDisposition, responseContentType }: {
+  method: "GET" | "HEAD" | "PUT" | "DELETE";
+  key: string;
+  expiresInSeconds?: number;
+  responseContentDisposition?: string;
+  responseContentType?: string;
+}) {
   const { endpoint, accessKeyId, secretAccessKey, bucket } = getR2PrivateConfig();
   const endpointUrl = new URL(endpoint);
   const now = new Date();
@@ -60,6 +66,8 @@ export function createPrivateR2PresignedUrl({ method, key, expiresInSeconds = 90
     "X-Amz-Expires": String(expiresInSeconds),
     "X-Amz-SignedHeaders": signedHeaders,
   });
+  if (responseContentDisposition) params.set("response-content-disposition", responseContentDisposition);
+  if (responseContentType) params.set("response-content-type", responseContentType);
   const canonicalQueryString = Array.from(params.entries()).map(([paramKey, value]) => `${encodeURIComponent(paramKey)}=${encodeURIComponent(value)}`).sort().join("&");
   const canonicalRequest = [method, canonicalUri, canonicalQueryString, `host:${host}\n`, signedHeaders, "UNSIGNED-PAYLOAD"].join("\n");
   const stringToSign = ["AWS4-HMAC-SHA256", amzDate, credentialScope, sha256(canonicalRequest)].join("\n");
@@ -87,8 +95,8 @@ export async function uploadPrivateR2Object({ key, file, contentType }: { key: s
   return key;
 }
 
-export function createPrivateR2PlaybackUrl(key: string) {
-  return createPrivateR2PresignedUrl({ method: "GET", key, expiresInSeconds: 900 });
+export function createPrivateR2PlaybackUrl(key: string, options: { responseContentDisposition?: string; responseContentType?: string } = {}) {
+  return createPrivateR2PresignedUrl({ method: "GET", key, expiresInSeconds: 900, ...options });
 }
 
 export async function deletePrivateR2Object(key: string) {

@@ -440,8 +440,8 @@ export default function ChatWidget() {
   }
 
   return (
-    <div className="fixed inset-x-4 bottom-4 z-50 flex justify-end sm:inset-x-auto sm:right-5">
-        <div className="flex h-[min(680px,calc(100vh-2rem))] w-full max-w-[420px] flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] text-[var(--text)] shadow-[var(--shadow-lg)]">
+    <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[70] flex justify-end sm:inset-x-auto sm:bottom-5 sm:right-5">
+        <div className="flex h-[min(680px,calc(100dvh-6.5rem))] w-full max-w-[420px] flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] text-[var(--text)] shadow-[var(--shadow-lg)] sm:h-[min(680px,calc(100dvh-2.5rem))]">
           <div className="relative border-b border-[var(--border)] bg-[var(--card)] px-5 py-4">
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[var(--primary-soft)] via-transparent to-[var(--bg-soft)] opacity-80" />
             <div className="flex items-start justify-between gap-4">

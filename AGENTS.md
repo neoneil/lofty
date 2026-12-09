@@ -2,12 +2,20 @@
 
 This file defines the standing collaboration rules for Codex work in the Lofty project.
 
+## Lofty Lite Default
+
+- The default development branch is now `lofty-lite`.
+- Before any work on `lofty-lite`, read `AGENTS-LITE.md`. Its product, access-control, UI, loading, data-access, and feature-scope rules override conflicting historical rules in this file.
+- `lofty-v5` is the preserved full-product baseline. Do not modify it unless the user explicitly says to work on V5.
+- The current Lite rebuild does not authorize destructive database, Supabase Auth, Stripe, or R2 changes. Follow the approval rules below for any remote mutation.
+
 ## Daily Start
 
 - At the start of the first task each day, confirm the current git branch before making any changes.
 - If the current branch is not the expected Lofty working branch, stop and ask before editing files.
-- The repository has at least `lofty-v5` and `lofty-lite`; never infer the target branch from the task topic alone.
-- If the user explicitly names a branch, work only on that branch. If a new task is ambiguous between `lofty-v5` and `lofty-lite`, ask which branch before editing.
+- The expected working branch is `lofty-lite` unless the user explicitly names another branch.
+- Do not ask whether work belongs on Lite or V5 when the user has not specified a branch; use `lofty-lite`.
+- If the user explicitly names another branch, work only on that branch.
 - `lofty-v5` is the full product/database-optimization branch. `lofty-lite` is the simplified product branch and may intentionally differ in UI, content, and enabled features.
 
 ## Change Scope

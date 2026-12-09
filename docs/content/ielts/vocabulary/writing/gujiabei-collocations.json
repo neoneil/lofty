@@ -2,7 +2,7 @@
   "id": "ielts-writing-gujiabei-collocations",
   "slug": "gujiabei-collocations",
   "title": "雅思大作文词汇搭配",
-  "subtitle": "按城市化、犯罪、工作、环境、教育、科技、政府、全球化、生活方式和文化艺术整理的写作词伙。",
+  "subtitle": "按城市化、犯罪、工作、环境、教育、科技、电子产品影响、全球化、生活方式和文化艺术整理的写作词伙。",
   "exam": "IELTS",
   "skill": "Writing",
   "category": "Vocabulary",
@@ -6421,8 +6421,8 @@
     {
       "id": "ielts-writing-7",
       "categoryNumber": 7,
-      "slug": "government",
-      "title": "政府类",
+      "slug": "electronic-products-impact",
+      "title": "电子产品的影响",
       "sourcePdf": {
         "relativePath": "雅思写作大全/【2】写作词伙整理.pdf",
         "size": 346499
