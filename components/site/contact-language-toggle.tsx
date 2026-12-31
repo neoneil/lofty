@@ -32,20 +32,18 @@ export function ContactLanguageToggle() {
   const current = content[language];
 
   return (
-    <div className='mt-6 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg-soft)] p-4'>
-      <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
-        <div>
-          <h2 className='text-base font-bold text-[var(--text)]'>{current.title}</h2>
-          <div className='mt-2 space-y-3 text-sm leading-7 text-[var(--text-soft)]'>
-            {current.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-          </div>
-        </div>
+    <div lang={language === 'zh' ? 'zh-CN' : 'en'} className='mt-6 border-t border-[var(--border)] pt-5'>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
+        <h2 className='text-base font-bold text-[var(--text)]'>{current.title}</h2>
         <div className='flex w-fit shrink-0 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] p-1'>
-          <button type='button' onClick={() => setLanguage('zh')} className={'h-9 rounded-[var(--radius-sm)] px-4 text-sm font-bold transition ' + (language === 'zh' ? 'bg-[var(--primary)] text-white shadow-[var(--shadow-sm)]' : 'text-[var(--text-soft)] hover:bg-[var(--bg-soft)] hover:text-[var(--text)]')}>中文</button>
-          <button type='button' onClick={() => setLanguage('en')} className={'h-9 rounded-[var(--radius-sm)] px-4 text-sm font-bold transition ' + (language === 'en' ? 'bg-[var(--primary)] text-white shadow-[var(--shadow-sm)]' : 'text-[var(--text-soft)] hover:bg-[var(--bg-soft)] hover:text-[var(--text)]')}>English</button>
+          <button type='button' aria-pressed={language === 'zh'} onClick={() => setLanguage('zh')} className={'h-9 rounded-[var(--radius-sm)] px-3 text-sm font-bold transition ' + (language === 'zh' ? 'bg-[var(--primary)] text-[var(--lofty-on-primary,white)]' : 'text-[var(--text-soft)] hover:bg-[var(--bg-soft)]')}>中文</button>
+          <button type='button' aria-pressed={language === 'en'} onClick={() => setLanguage('en')} className={'h-9 rounded-[var(--radius-sm)] px-3 text-sm font-bold transition ' + (language === 'en' ? 'bg-[var(--primary)] text-[var(--lofty-on-primary,white)]' : 'text-[var(--text-soft)] hover:bg-[var(--bg-soft)]')}>English</button>
         </div>
       </div>
-      <ul className='mt-4 grid gap-2 text-sm leading-6 text-[var(--text-soft)] md:grid-cols-3'>
+      <div className='mt-4 space-y-3 text-sm leading-7 text-[var(--text-soft)]'>
+        {current.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+      </div>
+      <ul className='mt-4 flex flex-wrap gap-2 text-sm leading-6 text-[var(--text-soft)]'>
         {current.points.map((point) => <li key={point} className='rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-3 py-2'>{point}</li>)}
       </ul>
     </div>

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 const services = [
   { title: "IELTS 课程", description: "听、说、读、写系统训练，结合真题与评分标准建立稳定得分能力。", href: "/courses/ielts", image: "/images/card-ielts.png", icon: BookOpen },
   { title: "PTE 课程", description: "围绕机考题型、口语评分与高频练习，形成清晰可执行的备考路径。", href: "/courses/pte", image: "/images/card-pte.png", icon: GraduationCap },
-  { title: "AI 学习会员", description: "获得完整题库练习、AI 反馈与正式课程内容，有效期内不限次数使用。", href: "/membership", image: "/pte-nav/study-coach-hero.png", icon: BrainCircuit },
+  { title: "AI 学习会员", description: "获得完整题库练习、AI 反馈与正式课程内容，有效期内不限次数使用。", href: "/membership", image: "https://pub-b96989cc617f460facb9c254b7d2c5db.r2.dev/images/lofty-v2/ai-membership-card-f9c4e09354f3.webp", icon: BrainCircuit },
 ];
 
 const faqs = [

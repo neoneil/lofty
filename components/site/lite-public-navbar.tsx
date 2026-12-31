@@ -21,7 +21,7 @@ export function LitePublicNavbar({ isLoggedIn }: { isLoggedIn: boolean }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <NavbarScrollShell>
+    <NavbarScrollShell keepVisible={open}>
       <div className="mx-auto w-full max-w-[90rem] border border-[var(--border)] bg-[color:var(--card)]/95 shadow-[var(--shadow-md)] backdrop-blur-xl">
         <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link href="/" aria-label="小马哥教育首页" className="min-w-0 flex-1 sm:flex-none" onClick={() => setOpen(false)}>
@@ -52,7 +52,7 @@ export function LitePublicNavbar({ isLoggedIn }: { isLoggedIn: boolean }) {
         </div>
 
         {open ? (
-          <div className="border-t border-[var(--border)] px-4 py-4 lg:hidden">
+          <div className="max-h-[calc(100dvh-4.75rem-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain border-t border-[var(--border)] px-4 py-4 lg:hidden">
             <nav className="grid gap-1" aria-label="移动端公开导航">
               {links.map((item) => (
                 <Link key={item.href} href={item.href} onClick={() => setOpen(false)} className="border-b border-[var(--border)] px-2 py-3 text-sm font-semibold text-[var(--text)] last:border-b-0">

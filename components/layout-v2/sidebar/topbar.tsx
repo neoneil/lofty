@@ -49,12 +49,12 @@ export function SidebarTopbar({ examType, canAccessAdmin }: { examType: ProfileE
     <>
       <header className="sticky top-0 z-50 flex h-14 items-center justify-between border-b border-[var(--border)] bg-[var(--sidebar)]/95 px-3 backdrop-blur-xl">
         <Link href="/" className="min-w-0"><BrandLockup size="sm" label={canAccessAdmin ? `${BRAND_NAME_CN} IELTS · PTE` : `${BRAND_NAME_CN}${examType.toUpperCase()}`} /></Link>
-        <button type="button" onClick={() => setMoreOpen((value) => !value)} aria-label="更多导航" className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] text-[var(--text)]">{moreOpen ? <X size={19} /> : <Menu size={19} />}</button>
+        <button type="button" onClick={() => setMoreOpen((value) => !value)} aria-label="更多导航" aria-expanded={moreOpen} className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] text-[var(--text)]">{moreOpen ? <X size={19} /> : <Menu size={19} />}</button>
       </header>
 
-      {moreOpen ? <div className="fixed inset-x-3 top-16 z-[70] rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] p-2 shadow-[var(--shadow-lg)]"><div className="grid grid-cols-2 gap-2">{more.map((item) => { const Icon = item.icon; return <Link key={item.href} href={item.href} onClick={() => setMoreOpen(false)} className="flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-soft)] px-3 py-3 text-sm font-semibold text-[var(--text)]"><Icon size={17} className="text-[var(--primary)]" />{item.label}</Link>; })}</div></div> : null}
+      {moreOpen ? <div className="fixed inset-x-3 top-16 z-[70] max-h-[calc(100dvh-9rem-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] p-2 shadow-[var(--shadow-lg)]"><div className="grid grid-cols-2 gap-2">{more.map((item) => { const Icon = item.icon; return <Link key={item.href} href={item.href} onClick={() => setMoreOpen(false)} className="flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-soft)] px-3 py-3 text-sm font-semibold text-[var(--text)]"><Icon size={17} className="text-[var(--primary)]" />{item.label}</Link>; })}</div></div> : null}
 
-      <nav className="fixed inset-x-0 bottom-0 z-[60] grid h-[calc(4.25rem+env(safe-area-inset-bottom))] grid-cols-5 border-t border-[var(--border)] bg-[var(--card)]/96 px-2 pb-[env(safe-area-inset-bottom)] pt-1.5 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur-xl md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-[60] grid h-[calc(4.25rem+env(safe-area-inset-bottom))] grid-cols-5 border-t border-[var(--border)] bg-[var(--card)]/96 px-2 pb-[env(safe-area-inset-bottom)] pt-1.5 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur-xl xl:hidden">
         {primary.map((item) => <MobileNavItem key={item.href} item={item} pathname={pathname} onNavigate={() => setMoreOpen(false)} />)}
       </nav>
     </>

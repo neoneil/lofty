@@ -46,7 +46,7 @@ export function UiSkinPicker({ showFooter = true }: { showFooter?: boolean }) {
                 <div className="flex gap-1.5">
                   {skin.colors.map((color) => <span key={color} className="h-7 w-7 rounded-[var(--radius-sm)] border border-black/5" style={{ backgroundColor: color }} />)}
                 </div>
-                {active ? <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--primary)] text-white"><Check size={14} /></span> : null}
+                {active ? <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--lofty-on-primary,white)]"><Check size={14} /></span> : null}
               </div>
               <div className="mt-3 text-sm font-semibold text-[var(--text)]">{skin.label}</div>
               <div className="mt-1 text-xs leading-5 text-[var(--text-soft)]">{skin.description}</div>

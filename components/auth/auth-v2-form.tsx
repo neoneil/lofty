@@ -173,7 +173,7 @@ export default function AuthV2Form({ mode }: { mode: AuthV2Mode }) {
   }
 
   const inputClassName =
-    "h-12 rounded border-[var(--border)] bg-[var(--card)] pl-10 pr-4 text-base text-[var(--text)] shadow-[var(--shadow-sm)] placeholder:text-[var(--text-faint)] focus-visible:border-[var(--primary)] focus-visible:ring-[var(--primary)]/20 dark:bg-[var(--bg-soft)] sm:text-sm";
+    "h-12 rounded border-[var(--border)] bg-[var(--card)] pl-10 pr-4 text-base text-[var(--text)] shadow-[var(--shadow-sm)] placeholder:text-[var(--text-faint)] focus-visible:border-[var(--primary)] focus-visible:ring-[var(--primary)]/20 dark:bg-[var(--bg-soft)] sm:text-sm [@media(any-pointer:coarse)]:text-base";
   const passwordInputClassName = cn(inputClassName, "pr-11");
   const primaryButtonClassName =
     "h-12 w-full rounded bg-[var(--primary)] text-base font-semibold text-white shadow-[var(--shadow-md)] hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed";
@@ -184,7 +184,7 @@ export default function AuthV2Form({ mode }: { mode: AuthV2Mode }) {
     : `/sign-up-v2?next=${encodeURIComponent(next)}`;
 
   return (
-    <div className="min-h-[calc(100vh-3.5rem)] bg-[var(--bg)] px-4 py-6 sm:px-6 lg:min-h-[calc(100vh-4rem)] lg:py-10">
+    <div className="min-h-[calc(100dvh-5rem)] bg-[var(--bg)] px-4 py-6 sm:px-6 lg:py-10">
       <div className="mx-auto grid w-full max-w-6xl min-w-0 gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(380px,0.95fr)] lg:items-stretch">
         <div className="hidden lg:block">
           <AuthV2CharacterScene focusedField={focusedField} passwordLength={password.length} passwordVisible={passwordVisible} />

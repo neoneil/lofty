@@ -35,13 +35,13 @@ export function AppLayout({
   }
 
   return (
-    <div className="flex h-dvh min-h-0 flex-col bg-[var(--bg)] md:flex-row">
+    <div className="flex h-dvh min-h-0 flex-col bg-[var(--bg)] xl:flex-row">
 
-      <div className="md:hidden">
+      <div className="xl:hidden">
         <SidebarTopbar examType={examType ?? "ielts"} canAccessAdmin={canAccessAdmin} />
       </div>
 
-      <div className="lofty-workspace-rail hidden md:block">
+      <div className="lofty-workspace-rail hidden xl:block">
         <Sidebar userId={user?.id ?? null} userEmail={user?.email ?? null} examType={examType ?? "ielts"} canAccessAdmin={canAccessAdmin} accountType={accountType} accessUntil={accessUntil} />
       </div>
 
@@ -49,7 +49,7 @@ export function AppLayout({
 
         <Topbar user={user} canAccessAdmin={canAccessAdmin} />
 
-        <main className="lofty-workspace-content flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-1">
+        <main className="lofty-workspace-content flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-1 pb-[calc(5rem+env(safe-area-inset-bottom))] xl:pb-1">
 
           {children}
 

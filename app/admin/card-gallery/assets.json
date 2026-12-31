@@ -1,0 +1,452 @@
+[
+  {
+    "id": "ielts-listening-conversation",
+    "label": "雅思听力 · 生活对话",
+    "category": "IELTS",
+    "style": "warm-study",
+    "key": "images/lofty-v2/card-gallery/warm-study/ielts-listening-conversation-76f4233d488c.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "ielts-listening-lecture",
+    "label": "雅思听力 · 学术讲座",
+    "category": "IELTS",
+    "style": "warm-study",
+    "key": "images/lofty-v2/card-gallery/warm-study/ielts-listening-lecture-a92efadc5638.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "ielts-speaking-cue",
+    "label": "雅思口语 · 提示卡",
+    "category": "IELTS",
+    "style": "warm-study",
+    "key": "images/lofty-v2/card-gallery/warm-study/ielts-speaking-cue-ba86b297022d.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "ielts-writing-graph",
+    "label": "雅思写作 · 图表题",
+    "category": "IELTS",
+    "style": "warm-study",
+    "key": "images/lofty-v2/card-gallery/warm-study/ielts-writing-graph-183dca293bd8.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "pte-listening-dictation",
+    "label": "PTE 听力 · 听写",
+    "category": "PTE",
+    "style": "warm-study",
+    "key": "images/lofty-v2/card-gallery/warm-study/pte-listening-dictation-6e83396e8c4a.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "pte-speaking-read-aloud",
+    "label": "PTE 口语 · 朗读",
+    "category": "PTE",
+    "style": "warm-study",
+    "key": "images/lofty-v2/card-gallery/warm-study/pte-speaking-read-aloud-603c0b1c488f.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "pte-reading-cloze",
+    "label": "PTE 阅读 · 填空",
+    "category": "PTE",
+    "style": "warm-study",
+    "key": "images/lofty-v2/card-gallery/warm-study/pte-reading-cloze-6ac9c7d82df9.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "grammar-tenses",
+    "label": "语法 · 时态",
+    "category": "语法",
+    "style": "warm-study",
+    "key": "images/lofty-v2/card-gallery/warm-study/grammar-tenses-6b53127c4590.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "vocabulary-cards",
+    "label": "词汇 · 单词卡",
+    "category": "词汇",
+    "style": "warm-study",
+    "key": "images/lofty-v2/card-gallery/warm-study/vocabulary-cards-2eadc6b32d63.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "english-ai-workflow",
+    "label": "英语学习 · AI 练习复盘",
+    "category": "英语学习",
+    "style": "warm-study",
+    "key": "images/lofty-v2/card-gallery/warm-study/english-ai-workflow-1f97fc605c63.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "ielts-speaking-interview",
+    "label": "雅思口语 · 模拟面试",
+    "category": "IELTS",
+    "style": "editorial-photo",
+    "key": "images/lofty-v2/card-gallery/editorial-photo/ielts-speaking-interview-9610d10441ba.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "ielts-reading-skimming",
+    "label": "雅思阅读 · 略读",
+    "category": "IELTS",
+    "style": "editorial-photo",
+    "key": "images/lofty-v2/card-gallery/editorial-photo/ielts-reading-skimming-0f00836a122f.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "ielts-writing-essay",
+    "label": "雅思写作 · 议论文",
+    "category": "IELTS",
+    "style": "editorial-photo",
+    "key": "images/lofty-v2/card-gallery/editorial-photo/ielts-writing-essay-553e7a369f66.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "pte-listening-lecture",
+    "label": "PTE 听力 · 讲座摘要",
+    "category": "PTE",
+    "style": "editorial-photo",
+    "key": "images/lofty-v2/card-gallery/editorial-photo/pte-listening-lecture-17784c7ef401.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "pte-speaking-repeat",
+    "label": "PTE 口语 · 复述句子",
+    "category": "PTE",
+    "style": "editorial-photo",
+    "key": "images/lofty-v2/card-gallery/editorial-photo/pte-speaking-repeat-8dd766eb762b.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "pte-writing-summary",
+    "label": "PTE 写作 · 一句话总结",
+    "category": "PTE",
+    "style": "editorial-photo",
+    "key": "images/lofty-v2/card-gallery/editorial-photo/pte-writing-summary-9b65c10b49dc.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "grammar-sentence-build",
+    "label": "语法 · 句子结构",
+    "category": "语法",
+    "style": "editorial-photo",
+    "key": "images/lofty-v2/card-gallery/editorial-photo/grammar-sentence-build-885b6992ef4d.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "vocabulary-context",
+    "label": "词汇 · 语境记忆",
+    "category": "词汇",
+    "style": "editorial-photo",
+    "key": "images/lofty-v2/card-gallery/editorial-photo/vocabulary-context-5edce860d66f.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "english-pair-practice",
+    "label": "英语学习 · 同伴对话",
+    "category": "英语学习",
+    "style": "editorial-photo",
+    "key": "images/lofty-v2/card-gallery/editorial-photo/english-pair-practice-f17d3feadb74.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "english-reading-habit",
+    "label": "英语学习 · 分级阅读",
+    "category": "英语学习",
+    "style": "editorial-photo",
+    "key": "images/lofty-v2/card-gallery/editorial-photo/english-reading-habit-d69b9a35883b.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "ielts-listening-maps",
+    "label": "雅思听力 · 地图题",
+    "category": "IELTS",
+    "style": "flat-poster",
+    "key": "images/lofty-v2/card-gallery/flat-poster/ielts-listening-maps-e920951b4114.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "ielts-reading-headings",
+    "label": "雅思阅读 · 段落标题",
+    "category": "IELTS",
+    "style": "flat-poster",
+    "key": "images/lofty-v2/card-gallery/flat-poster/ielts-reading-headings-343dd3d5df9c.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "ielts-writing-structure",
+    "label": "雅思写作 · 段落结构",
+    "category": "IELTS",
+    "style": "flat-poster",
+    "key": "images/lofty-v2/card-gallery/flat-poster/ielts-writing-structure-24ef9f3929f1.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "pte-speaking-describe",
+    "label": "PTE 口语 · 描述图片",
+    "category": "PTE",
+    "style": "flat-poster",
+    "key": "images/lofty-v2/card-gallery/flat-poster/pte-speaking-describe-02a65ffb690f.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "pte-reading-reorder",
+    "label": "PTE 阅读 · 段落排序",
+    "category": "PTE",
+    "style": "flat-poster",
+    "key": "images/lofty-v2/card-gallery/flat-poster/pte-reading-reorder-3bc9bfd18ff1.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "pte-listening-missing",
+    "label": "PTE 听力 · 选缺失词",
+    "category": "PTE",
+    "style": "flat-poster",
+    "key": "images/lofty-v2/card-gallery/flat-poster/pte-listening-missing-b047ac1c946b.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "grammar-clauses",
+    "label": "语法 · 从句",
+    "category": "语法",
+    "style": "flat-poster",
+    "key": "images/lofty-v2/card-gallery/flat-poster/grammar-clauses-49b5adb2f0c3.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "vocabulary-pairing",
+    "label": "词汇 · 固定搭配",
+    "category": "词汇",
+    "style": "flat-poster",
+    "key": "images/lofty-v2/card-gallery/flat-poster/vocabulary-pairing-84a87b2e9b0f.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "english-study-plan",
+    "label": "英语学习 · 备考计划",
+    "category": "英语学习",
+    "style": "flat-poster",
+    "key": "images/lofty-v2/card-gallery/flat-poster/english-study-plan-f92c65ad4e6c.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "english-feedback",
+    "label": "英语学习 · 个性化反馈",
+    "category": "英语学习",
+    "style": "flat-poster",
+    "key": "images/lofty-v2/card-gallery/flat-poster/english-feedback-bc48a0b07da9.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "ielts-listening-numbers",
+    "label": "雅思听力 · 拼写与数字",
+    "category": "IELTS",
+    "style": "travel-watercolor",
+    "key": "images/lofty-v2/card-gallery/travel-watercolor/ielts-listening-numbers-9a6a1641c949.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "ielts-speaking-discussion",
+    "label": "雅思口语 · 深度讨论",
+    "category": "IELTS",
+    "style": "travel-watercolor",
+    "key": "images/lofty-v2/card-gallery/travel-watercolor/ielts-speaking-discussion-3e3ed2faf9ab.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "ielts-reading-evidence",
+    "label": "雅思阅读 · 判断与证据",
+    "category": "IELTS",
+    "style": "travel-watercolor",
+    "key": "images/lofty-v2/card-gallery/travel-watercolor/ielts-reading-evidence-53d4495f9640.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "pte-listening-transcript",
+    "label": "PTE 听力 · 标出错词",
+    "category": "PTE",
+    "style": "travel-watercolor",
+    "key": "images/lofty-v2/card-gallery/travel-watercolor/pte-listening-transcript-226f3826e828.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "pte-speaking-retell",
+    "label": "PTE 口语 · 复述讲座",
+    "category": "PTE",
+    "style": "travel-watercolor",
+    "key": "images/lofty-v2/card-gallery/travel-watercolor/pte-speaking-retell-f35c580fd92d.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "pte-writing-review",
+    "label": "PTE 写作 · 校对",
+    "category": "PTE",
+    "style": "travel-watercolor",
+    "key": "images/lofty-v2/card-gallery/travel-watercolor/pte-writing-review-88c3cc20f448.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "grammar-articles",
+    "label": "语法 · 冠词",
+    "category": "语法",
+    "style": "travel-watercolor",
+    "key": "images/lofty-v2/card-gallery/travel-watercolor/grammar-articles-21d390d3aa89.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "vocabulary-word-families",
+    "label": "词汇 · 词根词缀",
+    "category": "词汇",
+    "style": "travel-watercolor",
+    "key": "images/lofty-v2/card-gallery/travel-watercolor/vocabulary-word-families-6d81e1d0ddf2.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "english-outdoor-reading",
+    "label": "英语学习 · 户外精读",
+    "category": "英语学习",
+    "style": "travel-watercolor",
+    "key": "images/lofty-v2/card-gallery/travel-watercolor/english-outdoor-reading-95358ed41b45.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "english-pronunciation",
+    "label": "英语学习 · 音标发音",
+    "category": "英语学习",
+    "style": "travel-watercolor",
+    "key": "images/lofty-v2/card-gallery/travel-watercolor/english-pronunciation-104e01ee8cf9.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "ielts-speaking-fluency",
+    "label": "雅思口语 · 流利度",
+    "category": "IELTS",
+    "style": "paper-collage",
+    "key": "images/lofty-v2/card-gallery/paper-collage/ielts-speaking-fluency-5647462d851e.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "ielts-reading-timed",
+    "label": "雅思阅读 · 限时练习",
+    "category": "IELTS",
+    "style": "paper-collage",
+    "key": "images/lofty-v2/card-gallery/paper-collage/ielts-reading-timed-1322ea4ca895.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "ielts-writing-revision",
+    "label": "雅思写作 · 批改复盘",
+    "category": "IELTS",
+    "style": "paper-collage",
+    "key": "images/lofty-v2/card-gallery/paper-collage/ielts-writing-revision-ca47e4f8df8e.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "pte-reading-choice",
+    "label": "PTE 阅读 · 选择题",
+    "category": "PTE",
+    "style": "paper-collage",
+    "key": "images/lofty-v2/card-gallery/paper-collage/pte-reading-choice-f415687eb680.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "pte-reading-inference",
+    "label": "PTE 阅读 · 上下文推断",
+    "category": "PTE",
+    "style": "paper-collage",
+    "key": "images/lofty-v2/card-gallery/paper-collage/pte-reading-inference-e54e093499ec.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "pte-writing-paraphrase",
+    "label": "PTE 写作 · 改写",
+    "category": "PTE",
+    "style": "paper-collage",
+    "key": "images/lofty-v2/card-gallery/paper-collage/pte-writing-paraphrase-cd36477da18f.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "grammar-prepositions",
+    "label": "语法 · 介词",
+    "category": "语法",
+    "style": "paper-collage",
+    "key": "images/lofty-v2/card-gallery/paper-collage/grammar-prepositions-0ad9b580b983.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "vocabulary-synonyms",
+    "label": "词汇 · 同义替换",
+    "category": "词汇",
+    "style": "paper-collage",
+    "key": "images/lofty-v2/card-gallery/paper-collage/vocabulary-synonyms-813adc3fc9a7.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "english-shadowing",
+    "label": "英语学习 · 跟读",
+    "category": "英语学习",
+    "style": "paper-collage",
+    "key": "images/lofty-v2/card-gallery/paper-collage/english-shadowing-28336d2abb13.webp",
+    "width": 1440,
+    "height": 810
+  },
+  {
+    "id": "english-journaling",
+    "label": "英语学习 · 英语日记",
+    "category": "英语学习",
+    "style": "paper-collage",
+    "key": "images/lofty-v2/card-gallery/paper-collage/english-journaling-567a99fba24e.webp",
+    "width": 1440,
+    "height": 810
+  }
+]

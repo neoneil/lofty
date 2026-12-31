@@ -1,5 +1,8 @@
+import Link from "next/link";
+import { Images } from "lucide-react";
 
 import { AdminModuleSwitcher } from "@/components/admin/admin-module-switcher";
+import { isCardGalleryOwner } from "@/lib/auth/admin-access";
 import { requireAdminOrEditor } from "@/lib/auth/require-admin";
 
 export default async function AdminPage() {
@@ -32,6 +35,12 @@ export default async function AdminPage() {
           </div>
         </div>
 
+        {profile.role === "admin" && isCardGalleryOwner(user.email) ? (
+          <Link href="/admin/card-gallery" className="mb-8 inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-4 py-3 text-sm font-semibold hover:border-[var(--primary)]">
+            <Images size={18} className="text-[var(--primary)]" aria-hidden="true" />
+            网站卡片图库
+          </Link>
+        ) : null}
         <AdminModuleSwitcher />
       </section>
     </main>

@@ -14,7 +14,7 @@ type Props = {
 };
 export function Topbar({ user, canAccessAdmin }: Props) {
   return (
-    <header className="sticky top-0 z-40 hidden h-[var(--topbar-height)] min-w-0 items-center justify-end border-b border-[var(--border)] bg-[color:var(--card)]/80 px-4 backdrop-blur-xl md:flex lg:justify-between lg:px-6">
+    <header className="sticky top-0 z-40 hidden h-[var(--topbar-height)] min-w-0 items-center justify-end border-b border-[var(--border)] bg-[color:var(--card)]/80 px-4 backdrop-blur-xl xl:flex xl:justify-between xl:px-6">
       <div className="hidden min-w-0 flex-1 items-center gap-6 overflow-hidden lg:flex">
         <Breadcrumbs />
       </div>

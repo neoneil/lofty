@@ -9,7 +9,7 @@ export default function AuthLayout({
     <div className="lofty-v2 relative z-10 min-h-screen bg-[var(--bg)]">
       <Navbar />
 
-      <main className="pt-14 lg:pt-16">{children}</main>
+      <main className="pt-20">{children}</main>
     </div>
   );
 }

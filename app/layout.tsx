@@ -1,7 +1,9 @@
 
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import "./ui-skins.css";
 import "./lofty-v2.css";
 
 import { Analytics } from "@vercel/analytics/next";
@@ -13,6 +15,7 @@ import { StructuredData } from "@/components/seo/structured-data";
 import LazyGlobalWidgets from "@/components/lazy-global-widgets";
 import SearchProvider from "@/components/search/search-provider";
 import { BRAND_ENGLISH_CN } from "@/lib/brand";
+import { UI_SKINS, UI_SKIN_STORAGE_KEY } from "@/lib/ui-skins";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -91,6 +94,9 @@ function ThemeScript() {
     document.documentElement.classList.toggle("dark", theme === "dark");
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
+    const storedSkin = window.localStorage.getItem(${JSON.stringify(UI_SKIN_STORAGE_KEY)});
+    const skins = ${JSON.stringify(UI_SKINS.map((skin) => skin.id))};
+    document.documentElement.dataset.uiSkin = skins.includes(storedSkin) ? storedSkin : "default";
     document.documentElement.style.setProperty("--hero-image", theme === "dark" ? "url('/hero_dark.webp')" : "url('/hero4.webp')");
   } catch {}
 })();
@@ -146,6 +152,20 @@ export default function RootLayout({
 
         </DictionaryProvider>
 
+        <Script id="tawk-chat" strategy="afterInteractive">
+          {`
+            window.Tawk_API = window.Tawk_API || {};
+            window.Tawk_LoadStart = new Date();
+            (function () {
+              var script = document.createElement("script");
+              script.async = true;
+              script.src = "https://embed.tawk.to/6b359e2c63353d431808adfe/1kb4n3o1j";
+              script.charset = "UTF-8";
+              script.setAttribute("crossorigin", "*");
+              document.head.appendChild(script);
+            })();
+          `}
+        </Script>
         <Analytics />
         <SpeedInsights sampleRate={1} />
 
